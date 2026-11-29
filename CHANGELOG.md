@@ -1,3 +1,10 @@
+# [1.5.0](https://github.com/LeoGouchon/hubscore/compare/v1.4.0...v1.5.0) (2026-11-29)
+
+
+### Features
+
+* **kicker:** hide inactive players from global ranking ([#58](https://github.com/LeoGouchon/hubscore/issues/58)) ([edd5b1f](https://github.com/LeoGouchon/hubscore/commit/edd5b1f72789e0af38870a356dc0bf5304aa928f))
+
 # [1.4.0](https://github.com/LeoGouchon/hubscore/compare/v1.3.0...v1.4.0) (2026-08-21)
 
 
