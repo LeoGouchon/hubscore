@@ -1,6 +1,6 @@
 # Brief : Succès
 
-- **Statut** : brouillon (cycle des statuts : `specs/README.md`)
+- **Statut** : validé (cycle des statuts : `specs/README.md`)
 - **Branche** : `feat/achievement`
 - **Date** : 2026-11-30
 
@@ -106,10 +106,13 @@ le contrat des endpoints existants.
     - deux champions ex æquo reçoivent tous deux le succès ; la place suivante est alors la 3e (pas de vice-champion),
       comme dans le classement affiché ;
     - moins de 3 joueurs classés : seules les places existantes sont attribuées ; saison sans joueur classé : rien ;
-    - la saison en cours ne compte jamais ; une saison terminée compte dès le 1er jour du trimestre suivant à 0 h
-      (`Europe/Paris`), qui est aussi la date d'obtention ;
-    - le décalage de fuseau connu du calcul de saison (`docs/tech-debt.md`) n'est pas corrigé ici : le podium suit le
-      classement affiché.
+    - la saison en cours ne compte jamais ; une saison terminée compte dès que le calcul de saison la ferme : c'est
+      la frontière qui découpe le classement affiché, et cet instant est aussi la date d'obtention ;
+    - à cause du décalage de fuseau connu du calcul de saison (`docs/tech-debt.md`), cette frontière tombe
+      aujourd'hui à 0 h UTC le 1er jour du trimestre suivant, soit 1 h (hiver) ou 2 h (été) à Paris, et non 0 h
+      `Europe/Paris`. On ne corrige pas ce décalage ici : un match enregistré juste après minuit à Paris compte
+      encore pour la saison qui se termine, comme dans le classement affiché, et le podium n'est attribué qu'après.
+      Quand la dette sera corrigée, la frontière passera d'elle-même à 0 h `Europe/Paris`.
 - **Plusieurs niveaux à la fois** (rattrapage, gros écart d'ELO) : chaque niveau garde sa propre date.
 - **Jouer ne retire jamais un succès** : une série finie, un ELO qui redescend, une saison passée gardent leur succès.
 - **Correction de l'historique** (suppression d'un match, recalcul complet de l'ELO) : les succès des joueurs
@@ -149,7 +152,7 @@ Selon la règle du profil :
 - [ ] La suppression d'un match qui fait repasser un joueur sous un seuil lui retire ce niveau ; les dates
       d'obtention suivent l'historique corrigé.
 - [ ] À la fin d'une saison, son champion, son vice-champion et son 3e (ex æquo compris) obtiennent leur succès,
-      datés du début de la saison suivante ; la saison en cours n'est jamais comptée.
+      datés de la frontière de saison du classement affiché ; la saison en cours n'est jamais comptée.
 - [ ] Le Sommet d'ELO ignore l'ELO des 9 premiers matchs.
 - [ ] Au déploiement, l'historique existant produit les succès mérités, avec leurs dates historiques ; un second
       rattrapage ne change rien ; un seuil modifié est réaligné.
@@ -178,6 +181,8 @@ Selon la règle du profil :
 - Un succès exprime « la condition a été remplie à un moment de l'historique » : jouer ne le retire pas, une
   correction peut le retirer, podium d'une saison terminée compris (cohérence avec le classement affiché).
 - Podium = classement de saison affiché, ex æquo récompensés ; attribution au début de la saison suivante.
+- La fin de saison et la date d'obtention du podium suivent la frontière du calcul de saison (aujourd'hui 0 h UTC),
+  pas 0 h `Europe/Paris` : le podium ne peut pas changer après son attribution à cause du décalage de fuseau.
 - Un seul endpoint public par joueur, qui renvoie tout le catalogue ; libellés et icônes côté kicker-app.
 - Cette branche dépasse ~400 lignes : accepté, elle pose la structure des succès suivants.
 - Seuils provisoires, réajustables par déploiement.
