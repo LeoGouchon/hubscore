@@ -19,7 +19,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-// No @Transactional: the current recalculation commits in REQUIRES_NEW transactions that must see the dataset.
+// No @Transactional: the services commit their own transaction, as in production (view refreshed after commit).
 // Ignore a local ./config/application.yml (dev profile, seed data) so the test runs as in CI.
 @SpringBootTest(properties = "spring.config.location=classpath:/")
 @ActiveProfiles({"test", "postgres"})
@@ -145,6 +145,27 @@ class KickerMatchServiceDefaultEloRecalculationTests {
                 tuple(F, 1486, 1496),
                 tuple(X, 1526, 1522)
         );
+    }
+
+    @Test
+    void should_recalculate_following_matches_when_deleting_a_match() {
+        matchService.recalculateElo();
+
+        matchService.deleteMatch(M_X);
+
+        Snapshot afterDeletion = snapshot();
+        assertThat(afterDeletion.global()).noneMatch(row -> M_X.equals(row.toList().get(0)));
+        assertThat(afterDeletion.seasonal()).noneMatch(row -> M_X.equals(row.toList().get(0)));
+        // A lost M_X: his next match starts from another ELO than in the reference.
+        assertThat(afterDeletion.global())
+                .filteredOn(row -> M7.equals(row.toList().get(0)) && A.equals(row.toList().get(1)))
+                .singleElement()
+                .isNotEqualTo(tuple(M7, A, 1502, 1507, 5));
+        // X's last match is now M5.
+        assertThat(afterDeletion.current()).contains(tuple(X, 1511, 1507));
+
+        matchService.recalculateElo();
+        assertThat(snapshot()).isEqualTo(afterDeletion);
     }
 
     private void insertRecord(UUID player, int elo) {

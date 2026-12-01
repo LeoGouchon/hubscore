@@ -173,8 +173,6 @@ public interface KickerMatchRepository extends JpaRepository<KickerMatches, UUID
             """, nativeQuery = true)
     Integer getTotalPlayers();
 
-    List<KickerMatches> findAllByCreatedAtAfterOrderByCreatedAtAsc(Timestamp date);
-
     @Query(value = """
             SELECT
                 pmf.teammate_id AS id,

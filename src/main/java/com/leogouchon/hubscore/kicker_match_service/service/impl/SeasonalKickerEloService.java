@@ -5,7 +5,6 @@ import com.leogouchon.hubscore.kicker_match_service.entity.KickerEloSeasonal;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloSeasonalRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloSeasonalRow;
-import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchRepository;
 import com.leogouchon.hubscore.kicker_match_service.service.EloCalculatorService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerEloService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerSeason;
@@ -17,7 +16,6 @@ import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -33,7 +31,6 @@ import java.util.stream.Stream;
 @Service
 @Qualifier("seasonalEloService")
 public class SeasonalKickerEloService implements KickerEloService {
-    private final KickerMatchRepository matchRepository;
     private final PlayerKickerInformationsRepository playerKickerInformationsRepository;
     private final EloCalculatorService eloCalculator;
     private final KickerEloSeasonalRepository kickerEloSeasonalRepository;
@@ -43,12 +40,10 @@ public class SeasonalKickerEloService implements KickerEloService {
     @Autowired
     public SeasonalKickerEloService(
             EntityManager entityManager,
-            KickerMatchRepository matchRepository,
             PlayerKickerInformationsRepository playerKickerInformationsRepository,
             KickerEloSeasonalRepository kickerEloSeasonalRepository,
             EloCalculatorService eloCalculatorService,
             PlayerService playerService) {
-        this.matchRepository = matchRepository;
         this.playerKickerInformationsRepository = playerKickerInformationsRepository;
         this.kickerEloSeasonalRepository = kickerEloSeasonalRepository;
         this.entityManager = entityManager;
@@ -104,23 +99,6 @@ public class SeasonalKickerEloService implements KickerEloService {
 
     }
 
-    @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recalculateAllElo() {
-        List<PlayerKickerInformations> players = playerKickerInformationsRepository.findAll();
-        for (PlayerKickerInformations player : players) {
-            player.setPlayerCurrentSeasonalElo(eloCalculator.getInitialELo());
-        }
-        playerKickerInformationsRepository.saveAll(players);
-
-        kickerEloSeasonalRepository.deleteAll();
-
-        List<KickerMatches> matches = matchRepository.getAllByOrderByCreatedAtAsc();
-        for (KickerMatches match : matches) {
-            this.calculateElo(match);
-        }
-    }
-
     private void updatePlayerElo(Players player, double actualScore, double expectedScore, Map<UUID, Integer> currentElos, KickerMatches match, int dynamicK) {
         if (player == null) return;
 
@@ -154,17 +132,6 @@ public class SeasonalKickerEloService implements KickerEloService {
         info.setPlayerCurrentSeasonalElo(after);
 
         playerKickerInformationsRepository.save(info);
-    }
-
-    @Override
-    @Transactional
-    public void recalculateFromDate(Timestamp cutoff) {
-        kickerEloSeasonalRepository.deleteByMatchCreatedAtAfter(cutoff);
-
-        List<KickerMatches> matches = matchRepository.findAllByCreatedAtAfterOrderByCreatedAtAsc(cutoff);
-        for (KickerMatches match : matches) {
-            this.calculateElo(match);
-        }
     }
 
     @Override

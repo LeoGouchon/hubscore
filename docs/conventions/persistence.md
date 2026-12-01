@@ -87,8 +87,7 @@ dans `getGlobalStats`, `getSeasonStats` et `getDuoStats`.
   [api-design.md](api-design.md#erreurs)).
 
 **État** : ⚠️ `open-in-view` non configuré (actif par défaut) ; `readOnly` seulement sur
-`KickerStatServiceDefault.getGlobalStats` ; le recalcul complet de l'ELO enchaîne deux transactions `REQUIRES_NEW`
-sans transaction englobante (un échec du saisonnier laisse le global recalculé).
+`KickerStatServiceDefault.getGlobalStats`.
 
 ## Données dérivées
 
@@ -98,5 +97,6 @@ des matchs. Toute écriture sur `kicker_matches` passe par **une façade unique*
 Un appelant n'enchaîne pas lui-même les deux implémentations ni le rafraîchissement
 ([project-structure.md](project-structure.md#plusieurs-implémentations)).
 
-**État** : ⚠️ `KickerMatchServiceDefault` appelle les deux qualifiers et le rafraîchissement dans chaque méthode
-d'écriture. Détail du calcul : [../architecture/elo-and-stats.md](../architecture/elo-and-stats.md).
+**État** : ⚠️ la façade existe et délègue à `List<KickerEloService>` pour le recalcul complet et la suppression d'un
+match, mais `KickerMatchServiceDefault.createMatch` appelle encore les deux qualifiers et le rafraîchissement. Détail
+du calcul : [../architecture/elo-and-stats.md](../architecture/elo-and-stats.md).

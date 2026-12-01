@@ -44,7 +44,7 @@ d'authentification locale supprimées au passage à l'identity server (V16, V19)
 
 Quatre mécanismes coexistent :
 
-1. **Requêtes dérivées** de Spring Data (`findByIdentityUserId`, `existsByCode`, `deleteByMatchCreatedAtAfter`).
+1. **Requêtes dérivées** de Spring Data (`findByIdentityUserId`, `existsByCode`).
 2. **JPQL** avec `@Query` (`findLastElo`, `findAllByMatchIdIn`), et un verrou pessimiste sur la lecture d'un code
    d'accès (`findLockedByCode`, `@Lock(PESSIMISTIC_WRITE)`) pour compter ses usages sans course.
 3. **SQL natif** (`nativeQuery = true`) pour les statistiques : classements, historique d'ELO, partenaires,
@@ -58,16 +58,16 @@ Quatre mécanismes coexistent :
 `mv_player_match_facts` (V13) déplie chaque match en une ligne par joueur. Elle n'est pas à jour automatiquement :
 `PlayerMatchFactsViewService` exécute `REFRESH MATERIALIZED VIEW` :
 
-- après le commit d'une création ou d'une suppression de match (`refreshAfterCommit`) ;
-- immédiatement après un recalcul complet de l'ELO (`refresh`).
+- après le commit d'une création ou d'une suppression de match, ou d'un recalcul complet de l'ELO
+  (`refreshAfterCommit`).
 
 Toute nouvelle écriture sur `kicker_matches` doit déclencher ce rafraîchissement.
 
 ## Transactions
 
-Les écritures de service sont annotées `@Transactional` (Spring). Le recalcul complet de l'ELO tourne dans une
-transaction séparée (`Propagation.REQUIRES_NEW`). L'ELO saisonnier vide le contexte de persistance après chaque
-joueur (`flush` puis `clear`).
+Les écritures de service sont annotées `@Transactional` (Spring). Le recalcul complet de l'ELO (global, saisonnier,
+ELO courants) tient dans une seule transaction, celle de la suppression quand une suppression le déclenche. À la
+création d'un match, l'ELO saisonnier vide le contexte de persistance après chaque joueur (`flush` puis `clear`).
 
 ## Base de test
 

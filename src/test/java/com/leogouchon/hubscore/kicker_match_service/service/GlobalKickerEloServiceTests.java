@@ -3,7 +3,6 @@ package com.leogouchon.hubscore.kicker_match_service.service;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloRow;
-import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchRepository;
 import com.leogouchon.hubscore.kicker_match_service.service.impl.EloCalculatorDefault;
 import com.leogouchon.hubscore.kicker_match_service.service.impl.GlobalKickerEloService;
 import com.leogouchon.hubscore.player_service.entity.Players;
@@ -48,7 +47,6 @@ class GlobalKickerEloServiceTests {
                 new EloCalculatorDefault(),
                 kickerEloRepository,
                 mock(PlayerKickerInformationsRepository.class),
-                mock(KickerMatchRepository.class),
                 playerService
         );
     }

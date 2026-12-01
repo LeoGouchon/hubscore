@@ -226,8 +226,6 @@ public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeas
             @Param("minRankedMatches") int minRankedMatches
     );
 
-    void deleteByMatchCreatedAtAfter(Timestamp date);
-
     @Query(value = """
             SELECT
                 CAST(EXTRACT(YEAR FROM pmf.match_date) AS INTEGER)    AS season_year,

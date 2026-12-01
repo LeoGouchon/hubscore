@@ -8,6 +8,8 @@ et statistiques.
 - `kicker_match_service/service/impl/EloCalculatorDefault.java` : les formules.
 - `kicker_match_service/service/impl/GlobalKickerEloService.java` (`@Qualifier("globalEloService")`) et
   `SeasonalKickerEloService.java` (`@Qualifier("seasonalEloService")`) : deux implémentations de `KickerEloService`.
+- `kicker_match_service/service/impl/KickerEloRecalculationServiceDefault.java` : façade du recalcul complet (lit les
+  matchs, appelle chaque `KickerEloService`, rafraîchit la vue).
 - `kicker_match_service/service/impl/KickerMatchServiceDefault.java` : création, suppression, lecture des matchs.
 - `kicker_match_service/service/KickerEloVisibilityRules.java` : `MIN_RANKED_MATCHES = 10`,
   `ACTIVE_PLAYER_WINDOW_DAYS = 90`.
@@ -42,10 +44,14 @@ L'ELO courant de chaque joueur est aussi copié dans `player_kicker_informations
 
 - **Création** : le match est enregistré, puis l'ELO global et saisonnier sont calculés pour ce match, dans la même
   transaction ; la vue matérialisée est rafraîchie après le commit.
-- **Suppression** (admin) : les lignes d'ELO postérieures à la date du match sont effacées, puis les matchs suivants
-  sont recalculés dans l'ordre chronologique.
-- **Recalcul complet** (admin, `POST /api/v1/kicker/matches/recalculate-elo`, et au démarrage en profil `dev`) : tout
-  l'ELO est effacé puis recalculé match par match.
+- **Suppression** (admin) : le match est supprimé (ses lignes d'ELO avec lui, `ON DELETE CASCADE`), puis le recalcul
+  complet est relancé dans la même transaction : si le recalcul échoue, le match n'est pas supprimé.
+- **Recalcul complet** (admin, `POST /api/v1/kicker/matches/recalculate-elo`, au démarrage en profil `dev` et à chaque
+  suppression) : la façade `KickerEloRecalculationService` lit tous les matchs une fois, dans l'ordre chronologique, et
+  les passe à chaque implémentation de `KickerEloService`. Chacune fait sa passe en mémoire (ELO courant de chaque
+  joueur, par saison pour le saisonnier), efface sa table en une requête, réinsère ses lignes par lots JDBC et écrit
+  les ELO courants par `PlayerService` (un joueur sans match revient à 1500). Le tout tient dans une seule
+  transaction ; la vue matérialisée est rafraîchie après le commit.
 
 L'ordre des matchs est celui de `created_at`. Un match ne peut pas être inséré dans le passé.
 

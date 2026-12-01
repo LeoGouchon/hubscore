@@ -14,6 +14,7 @@ import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloSeasonal
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.EloVisibilityProjection;
 import com.leogouchon.hubscore.kicker_match_service.service.EloCalculatorService;
+import com.leogouchon.hubscore.kicker_match_service.service.KickerEloRecalculationService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerEloService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchAccessCodeService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchService;
@@ -30,7 +31,6 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -47,6 +47,7 @@ public class KickerMatchServiceDefault implements KickerMatchService {
     private final PlayerMatchFactsViewService playerMatchFactsViewService;
     private final EloCalculatorService eloCalculator;
     private final KickerMatchAccessCodeService accessCodeService;
+    private final KickerEloRecalculationService eloRecalculationService;
 
     @Autowired
     public KickerMatchServiceDefault(
@@ -58,7 +59,8 @@ public class KickerMatchServiceDefault implements KickerMatchService {
             @Qualifier("seasonalEloService") KickerEloService kickerEloSeasonalService,
             PlayerMatchFactsViewService playerMatchFactsViewService,
             EloCalculatorService eloCalculator,
-            KickerMatchAccessCodeService accessCodeService) {
+            KickerMatchAccessCodeService accessCodeService,
+            KickerEloRecalculationService eloRecalculationService) {
         this.matchRepository = matchRepository;
         this.kickerEloRepository = kickerEloRepository;
         this.kickerEloSeasonalRepository = kickerEloSeasonalRepository;
@@ -68,6 +70,7 @@ public class KickerMatchServiceDefault implements KickerMatchService {
         this.playerMatchFactsViewService = playerMatchFactsViewService;
         this.eloCalculator = eloCalculator;
         this.accessCodeService = accessCodeService;
+        this.eloRecalculationService = eloRecalculationService;
     }
 
     @Transactional
@@ -147,19 +150,15 @@ public class KickerMatchServiceDefault implements KickerMatchService {
         KickerMatches match = matchRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("match not found: " + id));
 
-        Timestamp cutoff = match.getCreatedAt();
-
         matchRepository.delete(match);
+        // send the pending delete to the database so the recalculation does not read the deleted match
+        matchRepository.flush();
 
-        kickerEloService.recalculateFromDate(cutoff);
-        kickerEloSeasonalService.recalculateFromDate(cutoff);
-        playerMatchFactsViewService.refreshAfterCommit();
+        eloRecalculationService.recalculateElo();
     }
 
     public void recalculateElo() {
-        kickerEloService.recalculateAllElo();
-        kickerEloSeasonalService.recalculateAllElo();
-        playerMatchFactsViewService.refresh();
+        eloRecalculationService.recalculateElo();
     }
 
 

@@ -41,7 +41,8 @@ class KickerMatchServiceDefaultPublicCreateTests {
                 seasonalService,
                 playerMatchFactsViewService,
                 eloCalculator,
-                accessCodeService
+                accessCodeService,
+                mock(KickerEloRecalculationService.class)
         );
 
         Players playerA = player(UUID.randomUUID());
