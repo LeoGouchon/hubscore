@@ -2,16 +2,17 @@
 
 - **Statut** : validé (cycle des statuts : `specs/README.md`)
 - **Brief** : [1-brief.md](1-brief.md)
-- **Exécution** : dans la conversation (8 tâches)
+- **Exécution** : un sous-agent par tâche (9 tâches) ; les tâches 1 et 9 (Docker, jeton éventuel) restent dans la
+  conversation.
 
-**Objectif** : recalculer l'ELO global et saisonnier en une passe en mémoire, dans une seule transaction, en quelques
-secondes, avec des résultats identiques à l'implémentation actuelle.
+**Objectif** : recalculer l'ELO global et saisonnier en mémoire, dans une seule transaction, en quelques secondes,
+avec des résultats identiques à l'implémentation actuelle.
 
 **Approche** : on fige d'abord les résultats actuels dans un test PostgreSQL (valeurs de référence) et on mesure la
-durée actuelle. Une façade `KickerEloRecalculationService` (le nom cible de `docs/conventions/persistence.md`) lit les
-matchs une fois, applique les formules existantes de `EloCalculatorService` en mémoire, efface en une requête par
-table et réinsère par lots JDBC. Le recalcul complet et la suppression d'un match passent par elle ; le recalcul
-partiel et les deux méthodes `recalculate*` de `KickerEloService` disparaissent. La création d'un match ne change pas.
+durée actuelle. La façade `KickerEloRecalculationService` lit les matchs une fois et les passe à chaque
+implémentation de `KickerEloService`. Chacune fait sa passe en mémoire avec les formules existantes, efface sa table
+en une requête, réinsère par lots JDBC et écrit ses ELO courants par `PlayerService`. Le recalcul complet et la
+suppression d'un match passent par la façade ; le recalcul partiel disparaît. La création d'un match ne change pas.
 
 ## Contraintes globales
 
@@ -23,57 +24,88 @@ partiel et les deux méthodes `recalculate*` de `KickerEloService` disparaissent
 - Contrats inchangés : `POST /api/v1/kicker/matches/recalculate-elo` (`ADMIN`, `200`, corps
   `ELO recalculated for all matches`), `DELETE /api/v1/kicker/matches/{id}` (`ADMIN`, `204`, `404`). Aucun controller
   ni `SecurityConfig` modifié.
-- Pas de migration. Un index ne s'ajoute (tâche 8) que si la mesure montre un gain sur le recalcul.
-- `created_at` des lignes d'ELO : posé par la base (`DEFAULT NOW()`), plus par le code.
-- `player_kicker_informations` reste écrit par `PlayerKickerInformationsRepository` comme dans les services d'ELO
-  actuels (données d'ELO rangées dans `player_service`) : écart à la règle « un domaine en appelle un autre par son
-  service », ajouté à `docs/tech-debt.md` en tâche 7. Les setters `setPlayerCurrentElo` /
-  `setPlayerCurrentSeasonalElo` sont acceptés (champs sans règle, `persistence.md`).
+- Pas de migration. Un index ne s'ajoute (tâche 9) que si la mesure montre un gain sur le recalcul.
+- Le domaine `kicker_match_service` n'écrit `player_kicker_informations` que par `PlayerService` dans le nouveau
+  code. Dans `PlayerServiceDefault`, les setters `setPlayerCurrentElo` / `setPlayerCurrentSeasonalElo` sont acceptés
+  (champs sans règle, `persistence.md`).
 - Tests : chaque tâche de logique contient son test (profil). Nommage `should_<comportement>_when_<condition>`,
   AssertJ, fabriques `TestPlayers` et `TestKickerMatches`.
 - Preuve : `./mvnw -B test` → `BUILD SUCCESS`, Docker démarré pour que les tests PostgreSQL tournent.
-- Taille : environ 300 lignes de code et de doc, 350 de tests. Au-dessus des ~400 lignes, mais un seul changement
-  indivisible (le test de référence n'a de sens qu'avec la réécriture) : pas de découpage.
+
+## Décisions du plan
+
+Aucun écart à une convention. Les choix que l'implémenteur ne peut pas deviner :
+
+1. **Façade qui délègue** à `List<KickerEloService>` (convention « Plusieurs implémentations ») : une lecture des
+   matchs, une passe en mémoire par variante. Décision de l'utilisateur, reportée dans le brief.
+2. **ELO courants par `PlayerService`** (convention « un domaine en appelle un autre par son service »). Décision de
+   l'utilisateur, reportée dans le brief. La création d'un match, hors périmètre, garde son accès direct au
+   repository : ligne de dette.
+3. **Insertion par lots** : `JdbcTemplate.batchUpdate` dans un fragment Spring Data par repository, nommé
+   `<Repository>Custom` / `<Repository>CustomImpl`. Validé par l'utilisateur ; la règle est écrite dans
+   `persistence.md`.
+4. **`calculateDeltas` dans `EloCalculatorService`**, utilisé par le recalcul seulement. La création d'un match n'est
+   pas modifiée (hors périmètre, confirmé par l'utilisateur).
+5. **`SeasonalKickerEloService` reçoit `EloCalculatorService` par injection** au lieu de `new EloCalculatorDefault()` :
+   son constructeur change de toute façon, la convention d'injection s'applique. Même calcul.
+6. **`PlayerServiceDefault` passe de `jakarta.transaction.Transactional` à l'annotation de Spring** : les nouvelles
+   méthodes en ont besoin sans nom pleinement qualifié ; la méthode existante n'a aucun attribut, son comportement ne
+   change pas.
+7. **`created_at` des lignes d'ELO posé par la base** (`DEFAULT NOW()`), plus par le code.
+8. **Pas de découpage** : environ 350 lignes de code et de doc hors tests, sous le seuil de ~400 (tests exclus,
+   décision de l'utilisateur).
 
 ## Points de vigilance
 
 1. Suppression : le `DELETE` du match reste en attente dans Hibernate et la relecture des matchs le recalcule (lignes
-   réinsérées pour un match supprimé) → `matchRepository.flush()` avant le recalcul (tâche 7 : test unitaire `InOrder`
+   réinsérées pour un match supprimé) → `matchRepository.flush()` avant le recalcul (tâche 8 : test unitaire `InOrder`
    et test PostgreSQL « plus aucune ligne pour le match supprimé »).
 2. Joueur dont le dernier match est dans une saison passée → son ELO saisonnier courant est celui de cette saison, pas
-   1500 (tâche 6 : test unitaire ; tâche 2 : joueur présent dans le jeu de référence).
+   1500 (tâche 7 : test unitaire ; tâche 2 : joueur présent dans le jeu de référence).
 3. Suppression du dernier match d'un joueur → son ELO courant revient à sa valeur après son match précédent (l'ancien
-   recalcul partiel le laissait périmé) (tâche 7 : test PostgreSQL).
-4. Joueur avec des matchs mais sans fiche `player_kicker_informations` → fiche créée avec les deux ELO renseignés
-   (`player_current_elo` est `NOT NULL`) (tâche 6 : test unitaire ; tâche 2 : joueur présent dans le jeu de référence).
-5. Échec en cours de recalcul pendant une suppression → le match n'est pas supprimé : aucune transaction séparée
-   (tâche 7 : contrôle `grep REQUIRES_NEW`, à confirmer en revue).
+   recalcul partiel le laissait périmé) (tâche 8 : test PostgreSQL).
+4. Joueur avec des matchs mais sans fiche → fiche créée par la première variante qui passe, avec 1500 dans l'autre
+   colonne (`player_current_elo` est `NOT NULL`) ; résultat identique quel que soit l'ordre des variantes (tâche 6 :
+   tests unitaires ; tâche 2 : joueur présent dans le jeu de référence).
+5. Échec en cours de recalcul pendant une suppression → le match n'est pas supprimé : les variantes rejoignent la
+   transaction de la façade (tâche 8 : contrôle `grep REQUIRES_NEW`, à confirmer en revue).
 
 Limite connue, non testée : deux matchs avec le même `created_at` gardent un ordre indéfini, comme aujourd'hui.
 
 ## Carte des fichiers
 
-Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/kicker_match_service/` (tests : même chemin sous
-`src/test/java/...`).
+Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/` (tests : même chemin sous `src/test/java/...`).
 
-| Fichier | Action | Responsabilité |
+**Ajoutés**
+
+| Fichier | Tâche | Responsabilité |
 | --- | --- | --- |
-| `specs/elo-recalculation/measurement-dataset.sql` | créer | ~900 matchs fictifs pour la mesure (base de dev) |
-| `service/KickerMatchServiceDefaultEloRecalculationTests.java` (test) | créer | valeurs de référence et suppression, PostgreSQL |
-| `service/KickerSeason.java` | créer | saison d'une date (déplacée de `SeasonalKickerEloService`) |
-| `service/impl/SeasonalKickerEloService.java` | modifier | utilise `KickerSeason` ; perd `recalculate*` |
-| `service/EloCalculatorService.java`, `service/impl/EloCalculatorDefault.java` | modifier | `calculateDeltas` |
-| `repository/KickerEloRow.java` | créer | une ligne d'ELO à insérer |
-| `repository/KickerEloRepositoryCustom.java` (+ `Impl`) | créer | insertion par lots dans `kicker_elo` |
-| `repository/KickerEloSeasonalRepositoryCustom.java` (+ `Impl`) | créer | insertion par lots dans `kicker_elo_seasonal` |
-| `repository/KickerEloRepository.java`, `KickerEloSeasonalRepository.java` | modifier | étendent le fragment ; perdent `deleteByMatchCreatedAtAfter` |
-| `repository/KickerMatchRepository.java` | modifier | perd `findAllByCreatedAtAfterOrderByCreatedAtAsc` |
-| `service/KickerEloRecalculationService.java` | créer | façade : contrat du recalcul |
-| `service/impl/KickerEloRecalculationServiceDefault.java` | créer | passe unique en mémoire, écritures groupées, vue |
-| `service/KickerEloService.java`, `service/impl/GlobalKickerEloService.java` | modifier | perdent `recalculate*` |
-| `service/impl/KickerMatchServiceDefault.java` | modifier | `recalculateElo` et `deleteMatch` passent par la façade |
-| `service/KickerMatchServiceDefaultPublicCreateTests.java` (test) | modifier | nouveau paramètre du constructeur |
-| `docs/architecture/elo-and-stats.md`, `docs/conventions/persistence.md`, `docs/conventions/project-structure.md`, `docs/tech-debt.md`, `docs/glossary.md` | modifier | doc à jour |
+| `specs/elo-recalculation/measurement-dataset.sql` | 1 | ~900 matchs fictifs pour la mesure (base de dev) |
+| `kicker_match_service/service/KickerSeason.java` | 3 | saison d'une date (déplacée de `SeasonalKickerEloService`) |
+| `kicker_match_service/repository/KickerEloRow.java`, `KickerEloSeasonalRow.java` | 5 | une ligne d'ELO à insérer |
+| `kicker_match_service/repository/KickerEloRepositoryCustom.java` (+ `Impl`) | 5 | insertion par lots dans `kicker_elo` |
+| `kicker_match_service/repository/KickerEloSeasonalRepositoryCustom.java` (+ `Impl`) | 5 | insertion par lots dans `kicker_elo_seasonal` |
+| `kicker_match_service/service/KickerEloRecalculationService.java` | 8 | façade : contrat du recalcul |
+| `kicker_match_service/service/impl/KickerEloRecalculationServiceDefault.java` | 8 | lecture des matchs, variantes, vue |
+| Tests : `kicker_match_service/service/KickerMatchServiceDefaultEloRecalculationTests.java` | 2, 8 | PostgreSQL : référence et suppression |
+| Tests : `KickerSeasonTests`, `GlobalKickerEloServiceTests`, `SeasonalKickerEloServiceTests`, `KickerEloRecalculationServiceDefaultTests`, `KickerMatchServiceDefaultTests` (`kicker_match_service/service/`) | 3, 7, 8 | unitaires |
+| Tests : `player_service/service/PlayerServiceDefaultTests.java` | 6 | unitaires |
+
+**Modifiés**
+
+| Fichier | Tâche | Changement |
+| --- | --- | --- |
+| `kicker_match_service/service/EloCalculatorService.java`, `impl/EloCalculatorDefault.java` | 4 | `calculateDeltas` |
+| `kicker_match_service/repository/KickerEloRepository.java`, `KickerEloSeasonalRepository.java` | 5, 8 | étendent leur fragment ; perdent `deleteByMatchCreatedAtAfter` |
+| `player_service/service/PlayerService.java`, `impl/PlayerServiceDefault.java` | 6 | mise à jour des ELO courants |
+| `kicker_match_service/service/KickerEloService.java` | 7, 8 | `recalculateAll(List)` remplace `recalculateAllElo` et `recalculateFromDate` |
+| `kicker_match_service/service/impl/GlobalKickerEloService.java`, `SeasonalKickerEloService.java` | 3, 7, 8 | `recalculateAll` ; `KickerSeason` ; injections |
+| `kicker_match_service/service/impl/KickerMatchServiceDefault.java` | 8 | recalcul et suppression par la façade |
+| `kicker_match_service/repository/KickerMatchRepository.java` | 8 | perd `findAllByCreatedAtAfterOrderByCreatedAtAsc` |
+| Tests : `EloCalculatorDefaultTests.java`, `KickerMatchServiceDefaultPublicCreateTests.java` | 4, 8 | deux tests ; constructeur |
+| `docs/architecture/elo-and-stats.md`, `docs/conventions/persistence.md`, `docs/conventions/project-structure.md`, `docs/tech-debt.md`, `docs/glossary.md` | 3, 5, 6, 7, 8 | doc à jour |
+
+**Supprimés** : aucun fichier (seulement du code mort, tâche 8).
 
 ---
 
@@ -85,7 +117,7 @@ Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/kicker_match_ser
 
 **Interfaces** :
 
-- Fournit : la durée « avant » dans `3-execution.md`, comparée en tâche 8.
+- Fournit : la durée « avant » dans `3-execution.md`, comparée en tâche 9.
 
 - [ ] **Étape 1** : écrire le script. En-tête : « à lancer une fois sur la base de dev locale, jamais en migration ».
       Un seul `INSERT INTO kicker_matches (id, final_score_team_a, final_score_team_b, created_at,
@@ -108,12 +140,12 @@ Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/kicker_match_ser
 
 **Fichiers** :
 
-- Tester : `service/KickerMatchServiceDefaultEloRecalculationTests.java`
+- Tester : `kicker_match_service/service/KickerMatchServiceDefaultEloRecalculationTests.java`
 
 **Interfaces** :
 
 - Utilise : `KickerMatchService.recalculateElo()` (point d'entrée stable avant et après la réécriture).
-- Fournit : le jeu de données et l'instantané (`snapshot()`) réutilisés par le test de suppression (tâche 7).
+- Fournit : le jeu de données et l'instantané (`snapshot()`) réutilisés par le test de suppression (tâche 8).
 
 - [ ] **Étape 1** : classe `@SpringBootTest(properties = "spring.config.location=classpath:/")`,
       `@ActiveProfiles({"test", "postgres"})`, `@Testcontainers(disabledWithoutDocker = true)`, conteneur
@@ -126,7 +158,8 @@ Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/kicker_match_ser
     - joueur D : ne joue qu'au T1 (ELO saisonnier courant d'une saison passée) ;
     - joueur E : fiche à `1234` / `1234`, aucun match (retour à 1500) ;
     - joueur F : des matchs, pas de fiche (fiche créée) ;
-    - joueur X : son dernier match est un match du milieu, `M_X`, suivi d'autres matchs (utilisé en tâche 7) ;
+    - joueur X : son dernier match est un match du milieu, `M_X`, suivi d'autres matchs, dont au moins un de son
+      adversaire de `M_X` (sa suppression change donc des lignes postérieures, utilisé en tâche 8) ;
     - fiches des autres joueurs à des valeurs périmées (`999`).
 - [ ] **Étape 3** : méthode privée `snapshot()` : lit en SQL `kicker_elo` (match, joueur, avant, après, variation),
       `kicker_elo_seasonal` (idem + année, trimestre) et `player_kicker_informations` (joueur, ELO courant, ELO
@@ -144,9 +177,10 @@ Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/kicker_match_ser
 
 **Fichiers** :
 
-- Créer : `service/KickerSeason.java`
-- Modifier : `service/impl/SeasonalKickerEloService.java`, `docs/glossary.md`, `docs/tech-debt.md`
-- Tester : `service/KickerSeasonTests.java`
+- Créer : `kicker_match_service/service/KickerSeason.java`
+- Modifier : `kicker_match_service/service/impl/SeasonalKickerEloService.java`, `docs/glossary.md`,
+  `docs/tech-debt.md`
+- Tester : `kicker_match_service/service/KickerSeasonTests.java`
 
 **Interfaces** :
 
@@ -170,8 +204,9 @@ Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/kicker_match_ser
 
 **Fichiers** :
 
-- Modifier : `service/EloCalculatorService.java`, `service/impl/EloCalculatorDefault.java`
-- Tester : `service/EloCalculatorDefaultTests.java`
+- Modifier : `kicker_match_service/service/EloCalculatorService.java`,
+  `kicker_match_service/service/impl/EloCalculatorDefault.java`
+- Tester : `kicker_match_service/service/EloCalculatorDefaultTests.java`
 
 **Interfaces** :
 
@@ -193,17 +228,20 @@ Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/kicker_match_ser
 
 **Fichiers** :
 
-- Créer : `repository/KickerEloRow.java`, `repository/KickerEloRepositoryCustom.java`,
-  `repository/KickerEloRepositoryCustomImpl.java`, `repository/KickerEloSeasonalRepositoryCustom.java`,
-  `repository/KickerEloSeasonalRepositoryCustomImpl.java`
-- Modifier : `repository/KickerEloRepository.java`, `repository/KickerEloSeasonalRepository.java`,
+- Créer : `kicker_match_service/repository/KickerEloRow.java`, `KickerEloSeasonalRow.java`,
+  `KickerEloRepositoryCustom.java`, `KickerEloRepositoryCustomImpl.java`, `KickerEloSeasonalRepositoryCustom.java`,
+  `KickerEloSeasonalRepositoryCustomImpl.java` (même package)
+- Modifier : `kicker_match_service/repository/KickerEloRepository.java`, `KickerEloSeasonalRepository.java`,
   `docs/conventions/persistence.md`
 
 **Interfaces** :
 
-- Fournit : `public record KickerEloRow(UUID matchId, UUID playerId, int eloBeforeMatch, int eloAfterMatch,
-  int seasonYear, int seasonQuarter)` (la saison du match, ignorée par la table globale) ;
-  `void insertAll(List<KickerEloRow> rows)` sur `KickerEloRepository` et sur `KickerEloSeasonalRepository`.
+- Fournit :
+    - `public record KickerEloRow(UUID matchId, UUID playerId, int eloBeforeMatch, int eloAfterMatch)` et
+      `public record KickerEloSeasonalRow(UUID matchId, UUID playerId, int eloBeforeMatch, int eloAfterMatch,
+      int seasonYear, int seasonQuarter)` ;
+    - `void insertAll(List<KickerEloRow> rows)` sur `KickerEloRepository` ;
+    - `void insertAll(List<KickerEloSeasonalRow> rows)` sur `KickerEloSeasonalRepository`.
 
 - [ ] **Étape 1** : fragments Spring Data : chaque `...Custom` déclare `insertAll`, chaque `...CustomImpl` reçoit
       `JdbcTemplate` par constructeur et appelle `jdbcTemplate.batchUpdate(sql, rows, 500, setter)`. SQL :
@@ -217,112 +255,153 @@ Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/kicker_match_ser
       `<Repository>CustomImpl` dans le même package. Le suffixe `Impl` est imposé par Spring Data : mal nommée, la
       classe n'est pas trouvée et l'application ne démarre pas (« No property insertAll found »).
 - [ ] **Étape 3** : vérifier : `./mvnw -B test` → `BUILD SUCCESS` (le contexte démarre avec les fragments ; le SQL
-      est prouvé sur PostgreSQL par le test de référence en tâche 7).
+      est prouvé sur PostgreSQL par le test de référence en tâche 8).
 - [ ] **Étape 4** : commit `perf(kicker): add batch insert of elo rows`.
 
-### Tâche 6 : façade de recalcul en une passe
+### Tâche 6 : ELO courants par `PlayerService`
 
 **Fichiers** :
 
-- Créer : `service/KickerEloRecalculationService.java`, `service/impl/KickerEloRecalculationServiceDefault.java`
-- Tester : `service/KickerEloRecalculationServiceDefaultTests.java`
+- Modifier : `player_service/service/PlayerService.java`, `player_service/service/impl/PlayerServiceDefault.java`,
+  `docs/conventions/persistence.md`
+- Tester : `player_service/service/PlayerServiceDefaultTests.java`
 
 **Interfaces** :
 
-- Utilise : `KickerSeason.of` (tâche 3), `EloCalculatorService.calculateDeltas` et `getInitialELo` (tâche 4),
-  `insertAll` (tâche 5), `KickerMatchRepository.getAllByOrderByCreatedAtAsc`,
-  `PlayerKickerInformationsRepository`, `PlayerMatchFactsViewService.refreshAfterCommit`.
-- Fournit : `void recalculateElo()` sur `KickerEloRecalculationService`, `@Transactional` (propagation par défaut :
-  rejoint la transaction de l'appelant).
+- Fournit, sur `PlayerService` :
+    - `void updateKickerCurrentElos(Map<UUID, Integer> currentElos, int defaultElo)` ;
+    - `void updateKickerCurrentSeasonalElos(Map<UUID, Integer> currentSeasonalElos, int defaultElo)`.
 
-- [ ] **Étape 1** : implémenter, dans l'ordre :
-    1. lire les matchs une fois (`getAllByOrderByCreatedAtAsc`) ;
-    2. pour chaque match : saison du match ; ELO global courant de ses joueurs (`Map<UUID, Integer>`, défaut 1500) et
-       ELO saisonnier courant dans cette saison (`Map<KickerSeason, Map<UUID, Integer>>`, défaut 1500), lus **avant**
-       toute mise à jour ; `calculateDeltas` sur chacun ; une `KickerEloRow` globale et une saisonnière par joueur ;
-       mise à jour des deux maps et du dernier ELO saisonnier de chaque joueur (`Map<UUID, Integer>`, toutes saisons) ;
-    3. `deleteAllInBatch()` sur `KickerEloRepository` puis `KickerEloSeasonalRepository` ;
-    4. `insertAll` des lignes globales puis saisonnières ;
-    5. `PlayerKickerInformationsRepository.findAll()` : ELO courant = dernier ELO global, ELO saisonnier courant =
-       dernier ELO saisonnier, 1500 pour un joueur sans match ; `new PlayerKickerInformations(player)` pour chaque
-       joueur des matchs sans fiche, puis `saveAll` de ces nouvelles fiches ;
-    6. `playerMatchFactsViewService.refreshAfterCommit()`.
-- [ ] **Étape 2** : tests (repositories et vue simulés par Mockito, `EloCalculatorDefault` réel, lignes capturées par
-      `ArgumentCaptor`) :
-    - `should_start_at_initial_elo_when_player_has_no_history` : A contre B, 10-5, le 2026-03-10 → lignes globales et
-      saisonnières avant `1500`, après A `1513`, B `1487`, saison `(2026, 1)` ;
-    - `should_restart_seasonal_elo_and_keep_global_elo_when_season_changes` : le même match le 2026-03-10 puis le
-      2026-04-10 → second match : avant global A `1513`, B `1487` ; avant saisonnier `1500` pour les deux ; saison
-      `(2026, 2)` ;
-    - `should_keep_last_seasonal_elo_when_last_match_is_in_a_past_season` : A contre B (10-5) le 2026-03-10, A contre
-      C le 2026-04-10 → fiche de B : `1487` / `1487` ;
-    - `should_create_kicker_informations_when_player_has_matches_but_none` : aucune fiche → `saveAll` reçoit les
-      fiches de A (`1513` / `1513`) et de B (`1487` / `1487`) ;
-    - `should_reset_elos_and_clear_rows_when_there_is_no_match` : aucun match, une fiche à `1234` / `1234` → fiche à
-      `1500` / `1500`, `deleteAllInBatch` appelé sur les deux repositories ;
-    - `should_delete_old_rows_before_inserting_and_refresh_after_commit` : `InOrder` `deleteAllInBatch` → `insertAll`,
-      puis `refreshAfterCommit` appelé une fois.
-- [ ] **Étape 3** : vérifier : `./mvnw -B test` → `BUILD SUCCESS`.
-- [ ] **Étape 4** : commit `perf(kicker): add single-pass elo recalculation service`.
+- [ ] **Étape 1** : implémenter, `@Transactional` de Spring. Chaque méthode ne touche que sa colonne : chaque fiche
+      existante (`PlayerKickerInformationsRepository.findAll()`) prend la valeur de la map, ou `defaultElo` si son
+      joueur n'y est pas ; pour chaque joueur de la map sans fiche, `new PlayerKickerInformations(
+      playerRepository.getReferenceById(id))` avec les deux colonnes à `defaultElo`, puis sa colonne à la valeur de la
+      map ; `saveAll` des nouvelles fiches. `PlayerServiceDefault` reçoit `PlayerKickerInformationsRepository` par son
+      constructeur et importe `org.springframework.transaction.annotation.Transactional` à la place de
+      `jakarta.transaction.Transactional`.
+- [ ] **Étape 2** : tests (repositories simulés par Mockito) :
+    - `should_set_current_elos_and_reset_absent_players_when_updating_kicker_current_elos` : fiches A `999` / `999` et
+      E `1234` / `1234`, map `{A: 1513}`, défaut `1500` → A `1513` / `999`, E `1500` / `1234` ;
+    - `should_set_current_seasonal_elos_and_reset_absent_players_when_updating_kicker_current_seasonal_elos` : mêmes
+      fiches, map `{A: 1487}` → A `999` / `1487`, E `1234` / `1500` ;
+    - `should_create_kicker_informations_with_default_seasonal_elo_when_player_has_none` : aucune fiche, map
+      `{F: 1487}` → `saveAll` reçoit F `1487` / `1500` ;
+    - `should_create_kicker_informations_with_default_elo_when_player_has_none_for_seasonal_update` : aucune fiche,
+      map `{F: 1513}` → `saveAll` reçoit F `1500` / `1513`.
+- [ ] **Étape 3** : doc : `persistence.md`, section **Transactions**, retirer `PlayerServiceDefault` de l'**État**
+      (`jakarta.transaction.Transactional`).
+- [ ] **Étape 4** : vérifier : `./mvnw -B test` → `BUILD SUCCESS`.
+- [ ] **Étape 5** : commit `refactor(player): update kicker current elos through PlayerService`.
 
-### Tâche 7 : brancher le recalcul et la suppression sur la façade
+### Tâche 7 : recalcul en mémoire de chaque variante
 
 **Fichiers** :
 
-- Modifier : `service/impl/KickerMatchServiceDefault.java`, `service/KickerEloService.java`,
-  `service/impl/GlobalKickerEloService.java`, `service/impl/SeasonalKickerEloService.java`,
-  `repository/KickerEloRepository.java`, `repository/KickerEloSeasonalRepository.java`,
-  `repository/KickerMatchRepository.java`, `docs/architecture/elo-and-stats.md`, `docs/conventions/persistence.md`,
-  `docs/conventions/project-structure.md`, `docs/tech-debt.md`
-- Tester : `service/KickerMatchServiceDefaultEloRecalculationTests.java`, `service/KickerMatchServiceDefaultTests.java`
-  (créé), `service/KickerMatchServiceDefaultPublicCreateTests.java`
+- Modifier : `kicker_match_service/service/KickerEloService.java`,
+  `kicker_match_service/service/impl/GlobalKickerEloService.java`,
+  `kicker_match_service/service/impl/SeasonalKickerEloService.java`, `docs/tech-debt.md`
+- Tester : `kicker_match_service/service/GlobalKickerEloServiceTests.java`,
+  `kicker_match_service/service/SeasonalKickerEloServiceTests.java`
 
 **Interfaces** :
 
-- Utilise : `KickerEloRecalculationService.recalculateElo()` (tâche 6), jeu et `snapshot()` du test de référence
-  (tâche 2).
+- Utilise : `KickerSeason.of` (tâche 3), `calculateDeltas` et `getInitialELo` (tâche 4), `insertAll` (tâche 5),
+  `updateKickerCurrentElos` et `updateKickerCurrentSeasonalElos` (tâche 6).
+- Fournit : `void recalculateAll(List<KickerMatches> matches)` sur `KickerEloService` (matchs déjà triés par date).
+  Les anciennes méthodes `recalculate*` restent jusqu'à la tâche 8.
+
+- [ ] **Étape 1** : `GlobalKickerEloService.recalculateAll` : pour chaque match, ELO courant de ses joueurs
+      (`Map<UUID, Integer>`, défaut 1500) lu **avant** toute mise à jour, `calculateDeltas`, une `KickerEloRow` par
+      joueur, mise à jour de la map ; puis `kickerEloRepository.deleteAllInBatch()`, `insertAll(rows)`,
+      `playerService.updateKickerCurrentElos(map, getInitialELo())`. Le constructeur reçoit `PlayerService`.
+- [ ] **Étape 2** : `SeasonalKickerEloService.recalculateAll` : idem avec l'ELO courant par saison
+      (`Map<KickerSeason, Map<UUID, Integer>>`, défaut 1500 dans chaque nouvelle saison), une `KickerEloSeasonalRow`
+      par joueur, et le dernier ELO saisonnier de chaque joueur toutes saisons confondues (`Map<UUID, Integer>`) passé à
+      `updateKickerCurrentSeasonalElos`. Le constructeur reçoit `PlayerService` et `EloCalculatorService` (fin du
+      `new EloCalculatorDefault()`).
+- [ ] **Étape 3** : tests (repositories et `PlayerService` simulés par Mockito, `EloCalculatorDefault` réel, lignes
+      capturées par `ArgumentCaptor`) :
+    - global, `should_start_at_initial_elo_when_player_has_no_history` : A contre B, 10-5, le 2026-03-10 → avant
+      `1500`, après A `1513`, B `1487` ;
+    - global, `should_continue_global_elo_when_season_changes` : le même match le 2026-03-10 puis le 2026-04-10 →
+      second match : avant A `1513`, B `1487` ; `updateKickerCurrentElos` reçoit l'ELO après ce second match ;
+    - global, `should_clear_rows_and_reset_current_elos_when_there_is_no_match` : liste vide → `deleteAllInBatch`,
+      `updateKickerCurrentElos(Map.of(), 1500)` ;
+    - global, `should_delete_old_rows_before_inserting_new_ones` : `InOrder` `deleteAllInBatch` → `insertAll` ;
+    - saisonnier, `should_restart_seasonal_elo_when_season_changes` : mêmes deux matchs → second match : avant `1500`
+      pour les deux, saison `(2026, 2)` ; premier : saison `(2026, 1)` ;
+    - saisonnier, `should_keep_last_seasonal_elo_when_last_match_is_in_a_past_season` : A contre B (10-5) le
+      2026-03-10, A contre C le 2026-04-10 → `updateKickerCurrentSeasonalElos` reçoit B `1487` ;
+    - saisonnier, `should_clear_rows_and_reset_current_seasonal_elos_when_there_is_no_match` : liste vide →
+      `deleteAllInBatch`, `updateKickerCurrentSeasonalElos(Map.of(), 1500)`.
+- [ ] **Étape 4** : doc : `tech-debt.md`, ligne « Bean instancié avec `new` » : retirer `SeasonalKickerEloService`
+      (`EloMatrixServiceDefault` reste).
+- [ ] **Étape 5** : vérifier : `./mvnw -B test` → `BUILD SUCCESS`.
+- [ ] **Étape 6** : commit `perf(kicker): recalculate each elo variant in memory`.
+
+### Tâche 8 : façade, branchement du recalcul et de la suppression
+
+**Fichiers** :
+
+- Créer : `kicker_match_service/service/KickerEloRecalculationService.java`,
+  `kicker_match_service/service/impl/KickerEloRecalculationServiceDefault.java`
+- Modifier : `kicker_match_service/service/impl/KickerMatchServiceDefault.java`,
+  `kicker_match_service/service/KickerEloService.java`, `GlobalKickerEloService.java`,
+  `SeasonalKickerEloService.java`, `kicker_match_service/repository/KickerEloRepository.java`,
+  `KickerEloSeasonalRepository.java`, `KickerMatchRepository.java`, `docs/architecture/elo-and-stats.md`,
+  `docs/conventions/persistence.md`, `docs/conventions/project-structure.md`, `docs/tech-debt.md`
+- Tester : `KickerMatchServiceDefaultEloRecalculationTests.java`, `KickerEloRecalculationServiceDefaultTests.java`,
+  `KickerMatchServiceDefaultTests.java` (créé), `KickerMatchServiceDefaultPublicCreateTests.java`
+
+**Interfaces** :
+
+- Utilise : `KickerEloService.recalculateAll` (tâche 7), jeu et `snapshot()` du test de référence (tâche 2).
+- Fournit : `void recalculateElo()` sur `KickerEloRecalculationService`.
 
 - [ ] **Étape 1** : test PostgreSQL `should_recalculate_following_matches_when_deleting_a_match` : `recalculateElo()`,
       puis `deleteMatch(M_X)` → aucune ligne pour `M_X` dans les deux tables ; au moins une ligne d'un match postérieur
       différente de la référence ; ELO courant de X = son ELO après son match précédent ; l'instantané est égal à celui
       obtenu en relançant `recalculateElo()` juste après. Il échoue sur le recalcul partiel actuel.
-- [ ] **Étape 2** : `KickerMatchServiceDefault` : injecter `KickerEloRecalculationService` par le constructeur.
-      `recalculateElo()` appelle seulement la façade. `deleteMatch(UUID)` : `findById` (sinon
-      `EntityNotFoundException`, inchangé), `matchRepository.delete(match)`, `matchRepository.flush()`, façade. Retirer
-      les appels à `recalculateFromDate`, `recalculateAllElo` et `refresh*` de ces deux méthodes. `createMatch` ne
-      change pas.
-- [ ] **Étape 3** : supprimer le code mort : `recalculateAllElo` et `recalculateFromDate` (interface et deux
-      implémentations), le `KickerMatchRepository` devenu inutile dans le constructeur de `GlobalKickerEloService` et
-      de `SeasonalKickerEloService`, `deleteByMatchCreatedAtAfter` (deux repositories),
-      `findAllByCreatedAtAfterOrderByCreatedAtAsc`.
-- [ ] **Étape 4** : tests unitaires `KickerMatchServiceDefaultTests` :
+- [ ] **Étape 2** : façade `KickerEloRecalculationServiceDefault`, `@Transactional` : injecte `KickerMatchRepository`,
+      `List<KickerEloService>` et `PlayerMatchFactsViewService` ; lit les matchs une fois
+      (`getAllByOrderByCreatedAtAsc`), appelle `recalculateAll(matches)` sur chaque variante, puis
+      `refreshAfterCommit()`. Test `should_read_matches_once_and_recalculate_each_variant_then_refresh` : deux
+      variantes simulées reçoivent la même liste, `getAllByOrderByCreatedAtAsc` appelé une fois, `refreshAfterCommit`
+      une fois, après les variantes.
+- [ ] **Étape 3** : `KickerMatchServiceDefault` : injecter la façade par le constructeur. `recalculateElo()` appelle
+      seulement la façade. `deleteMatch(UUID)` : `findById` (sinon `EntityNotFoundException`, inchangé),
+      `matchRepository.delete(match)`, `matchRepository.flush()`, façade. `createMatch` ne change pas.
+- [ ] **Étape 4** : supprimer le code mort : `recalculateAllElo` et `recalculateFromDate` (interface et deux
+      implémentations), `KickerMatchRepository` dans le constructeur des deux variantes, `deleteByMatchCreatedAtAfter`
+      (deux repositories), `findAllByCreatedAtAfterOrderByCreatedAtAsc`.
+- [ ] **Étape 5** : tests unitaires `KickerMatchServiceDefaultTests` :
       `should_flush_deletion_before_recalculating_elo_when_match_exists` (`InOrder` `delete` → `flush` →
       `recalculateElo`) et `should_throw_not_found_and_not_recalculate_when_match_is_missing`
       (`EntityNotFoundException`, façade jamais appelée). Ajouter la façade simulée au constructeur dans
       `KickerMatchServiceDefaultPublicCreateTests`.
-- [ ] **Étape 5** : doc :
-    - `elo-and-stats.md` : fichiers clés (`KickerEloRecalculationServiceDefault`) ; « Suppression » et « Recalcul
-      complet » : une passe en mémoire, une transaction, la vue rafraîchie après le commit, la suppression relance le
+- [ ] **Étape 6** : doc :
+    - `elo-and-stats.md` : fichiers clés (façade) ; « Suppression » et « Recalcul complet » : une lecture des matchs,
+      une passe en mémoire par variante, une transaction, la vue rafraîchie après le commit, la suppression relance le
       recalcul complet ;
-    - `persistence.md` et `project-structure.md` : sections **État** à jour (la façade existe pour le recalcul et la
-      suppression ; `createMatch` appelle encore les deux qualifiers ; plus de `REQUIRES_NEW`) ; dans
-      `project-structure.md`, préciser que le recalcul complet calcule les deux ELO en une passe au lieu de déléguer
-      à `List<KickerEloService>` ;
+    - `persistence.md` et `project-structure.md` : sections **État** à jour (la façade existe et délègue à
+      `List<KickerEloService>` pour le recalcul et la suppression ; `createMatch` appelle encore les deux qualifiers ;
+      plus de `REQUIRES_NEW`) ;
     - `tech-debt.md` : retirer la ligne P1 « Recalcul complet de l'ELO non atomique » ; ajouter en P1 « Match créé
-      pendant un recalcul : peut partir d'un ELO périmé (fenêtre de quelques secondes) » ; en P2 « Services d'ELO qui
-      écrivent `player_kicker_informations` par le repository de `player_service` » ; en P3 « Pas d'index sur
+      pendant un recalcul : peut partir d'un ELO périmé (fenêtre de quelques secondes) » ; en P2 « La création d'un
+      match écrit `player_kicker_informations` par le repository de `player_service` » ; en P3 « Pas d'index sur
       `player_id` dans `kicker_elo` et `kicker_elo_seasonal` (création d'un match, liste des matchs) » ; lignes
-      « façade » et « code dupliqué » : la création peut réutiliser la façade et `EloCalculatorService.calculateDeltas`.
-- [ ] **Étape 6** : vérifier :
+      « façade » et « code dupliqué » : la création peut passer par la façade et `EloCalculatorService.calculateDeltas`.
+- [ ] **Étape 7** : vérifier :
     - `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, le test de référence de la tâche 2 inchangé et vert ;
     - `grep -rn "REQUIRES_NEW\|recalculateFromDate\|recalculateAllElo" src/main docs` → plus rien sur l'ELO.
-- [ ] **Étape 7** : commit `perf(kicker): recalculate elo in one transaction for recalculation and deletion`.
+- [ ] **Étape 8** : commit `perf(kicker): recalculate elo in one transaction for recalculation and deletion`.
 
-### Tâche 8 : mesure « après » et décision sur l'index
+### Tâche 9 : mesure « après » et décision sur l'index
 
 **Fichiers** : aucun, sauf migration si l'étape 3 la justifie.
 
-- [ ] **Étape 1** : `make dev` (image reconstruite), la base garde les ~1 523 matchs de la tâche 1 ;
+- [ ] **Étape 1** : `make build` puis `make dev` (`make dev` seul ne reconstruit pas l'image ; pas de `make rebuild`,
+      dont le `down -v` efface la base et le jeu de mesure), la base garde les ~1 523 matchs de la tâche 1 ;
       `docker compose restart backend`, durée lue dans `make logs` comme en tâche 1 → **moins de 3 s**. Noter avant et
       après dans le journal.
 - [ ] **Étape 2** : suppression : si l'utilisateur fournit un jeton `ADMIN`,

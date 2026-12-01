@@ -142,6 +142,14 @@ Droits inchangés.
 - **Index seulement si la mesure le justifie** pour le recalcul.
 - **Script de mesure** plutôt qu'un enrichissement du seed : ne touche ni aux migrations ni aux données de dev
   partagées.
+- **Une lecture des matchs, une passe en mémoire par variante** (ajouté à la planification) : la façade
+  `KickerEloRecalculationService` lit les matchs une fois et les passe à chaque implémentation de `KickerEloService`
+  (ELO global, ELO saisonnier), comme le veut la convention « Plusieurs implémentations » de
+  `docs/conventions/project-structure.md`. Précise « une seule passe en mémoire » de la solution retenue : le gain
+  vient de la suppression des lectures en base par match, pas du nombre de boucles en mémoire.
+- **ELO courants écrits par `PlayerService`** (ajouté à la planification) : le recalcul met à jour
+  `player_kicker_informations` par le service du domaine `player_service`, pas par son repository (convention « un
+  domaine en appelle un autre par son service »).
 - Pas d'ADR : décisions internes, faciles à défaire, sans surprise pour un futur lecteur.
 
 ## Glossaire
