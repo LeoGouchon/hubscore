@@ -49,7 +49,6 @@ nettoyage.
 | Injection : `@Autowired` redondant, `@Value` sur des champs ; `identity.*` lu par `@Value` dans trois classes ; pas de `@ConfigurationPropertiesScan` | `SecurityConfig`, `InvitationService`, `IdentityProvisioningController`, `HubscoreApplication` | `record IdentityProperties` validé, scan des propriétés |
 | Bean instancié avec `new` ou injecté par sa classe concrète | `SeasonalKickerEloService` (`new EloCalculatorDefault()`), `EloMatrixServiceDefault` | Injecter `EloCalculatorService` |
 | `try/catch` qui renvoie une `RuntimeException` générique ; `throws RuntimeException` | `UserServiceDefault.deleteUser`, `PlayerServiceDefault.createPlayer`, `MeController` | Exceptions nommées, pas d'enveloppe |
-| `jakarta.transaction.Transactional` au lieu de celui de Spring | `PlayerServiceDefault` | `org.springframework.transaction.annotation.Transactional` |
 | Seed de dev en migration versionnée `V9999` : toute nouvelle migration est ignorée sur une base locale qui l'a chargé | `src/main/resources/db/dev-data/V9999__seed_dev_data.sql` | `R__seed_dev_data.sql` idempotent (ou callback `afterMigrate`) |
 | springdoc 2.5.0 annoncé incompatible avec Spring Boot 3.4 (`/v3/api-docs` en erreur dès qu'un `@RestControllerAdvice` existe). _À confirmer_ | `pom.xml` | springdoc 2.7 ou 2.8 |
 | Requêtes dans des boucles (N+1) | `KickerStatServiceDefault` (`getLastFiveResultsByPlayerId` par joueur, `getPlayer` par duo) | Une requête groupée |

@@ -5,6 +5,7 @@ import com.leogouchon.hubscore.player_service.entity.Players;
 import org.springframework.data.domain.Page;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,4 +19,8 @@ public interface PlayerService {
     void deletePlayer(UUID id);
 
     List<Players> getUnassociatedPlayers(String sport, String teamId);
+
+    void updateKickerCurrentElos(Map<UUID, Integer> currentElos, int defaultElo);
+
+    void updateKickerCurrentSeasonalElos(Map<UUID, Integer> currentSeasonalElos, int defaultElo);
 }
