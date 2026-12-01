@@ -10,6 +10,7 @@ import com.leogouchon.hubscore.kicker_match_service.repository.projection.Global
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.LastKickerEloByDateProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -153,6 +154,11 @@ public interface KickerMatchRepository extends JpaRepository<KickerMatches, UUID
             ORDER BY created_at;
             """, nativeQuery = true)
     List<KickerMatches> getAllByOrderByCreatedAtAsc();
+
+    // Blocks match writes of other transactions, and another recalculation, until the commit; reads go on.
+    @Modifying
+    @Query(value = "LOCK TABLE kicker_matches IN SHARE ROW EXCLUSIVE MODE", nativeQuery = true)
+    void lockForEloRecalculation();
 
     @Query(value = """
             SELECT COUNT(*) FROM kicker_matches;

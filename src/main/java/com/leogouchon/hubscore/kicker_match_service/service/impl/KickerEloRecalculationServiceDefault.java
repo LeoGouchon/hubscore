@@ -27,6 +27,7 @@ public class KickerEloRecalculationServiceDefault implements KickerEloRecalculat
     @Override
     @Transactional
     public void recalculateElo() {
+        matchRepository.lockForEloRecalculation();
         List<KickerMatches> matches = matchRepository.getAllByOrderByCreatedAtAsc();
         eloServices.forEach(eloService -> eloService.recalculateAll(matches));
         playerMatchFactsViewService.refreshAfterCommit();

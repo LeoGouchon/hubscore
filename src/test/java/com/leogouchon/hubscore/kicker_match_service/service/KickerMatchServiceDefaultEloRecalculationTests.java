@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -55,6 +56,9 @@ class KickerMatchServiceDefaultEloRecalculationTests {
 
     @Autowired
     private KickerMatchService matchService;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @BeforeEach
     void setUp() {
@@ -166,6 +170,22 @@ class KickerMatchServiceDefaultEloRecalculationTests {
 
         matchService.recalculateElo();
         assertThat(snapshot()).isEqualTo(afterDeletion);
+    }
+
+    @Test
+    void should_lock_matches_table_until_commit_when_recalculating_elo() {
+        List<String> lockModes = transactionTemplate.execute(status -> {
+            matchService.recalculateElo();
+            // Same connection as the transaction: the locks it still holds before the commit.
+            List<String> modes = jdbcTemplate.queryForList("""
+                    SELECT mode FROM pg_locks
+                    WHERE relation = 'kicker_matches'::regclass AND pid = pg_backend_pid()
+                    """, String.class);
+            status.setRollbackOnly();
+            return modes;
+        });
+
+        assertThat(lockModes).contains("ShareRowExclusiveLock");
     }
 
     private void insertRecord(UUID player, int elo) {

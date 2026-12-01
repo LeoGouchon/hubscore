@@ -32,6 +32,7 @@ class KickerEloRecalculationServiceDefaultTests {
         service.recalculateElo();
 
         InOrder inOrder = inOrder(matchRepository, globalEloService, seasonalEloService, playerMatchFactsViewService);
+        inOrder.verify(matchRepository).lockForEloRecalculation();
         inOrder.verify(matchRepository).getAllByOrderByCreatedAtAsc();
         inOrder.verify(globalEloService).recalculateAll(matches);
         inOrder.verify(seasonalEloService).recalculateAll(matches);

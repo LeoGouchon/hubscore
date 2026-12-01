@@ -47,8 +47,10 @@ L'ELO courant de chaque joueur est aussi copié dans `player_kicker_informations
 - **Suppression** (admin) : le match est supprimé (ses lignes d'ELO avec lui, `ON DELETE CASCADE`), puis le recalcul
   complet est relancé dans la même transaction : si le recalcul échoue, le match n'est pas supprimé.
 - **Recalcul complet** (admin, `POST /api/v1/kicker/matches/recalculate-elo`, au démarrage en profil `dev` et à chaque
-  suppression) : la façade `KickerEloRecalculationService` lit tous les matchs une fois, dans l'ordre chronologique, et
-  les passe à chaque implémentation de `KickerEloService`. Chacune fait sa passe en mémoire (ELO courant de chaque
+  suppression) : la façade `KickerEloRecalculationService` verrouille `kicker_matches` jusqu'au commit
+  (`lockForEloRecalculation`) : une création ou une suppression de match concurrente attend la fin du recalcul, les
+  lectures continuent. Elle lit ensuite tous les matchs une fois, dans l'ordre chronologique, et les passe à chaque
+  implémentation de `KickerEloService`. Chacune fait sa passe en mémoire (ELO courant de chaque
   joueur, par saison pour le saisonnier), efface sa table en une requête, réinsère ses lignes par lots JDBC et écrit
   les ELO courants par `PlayerService` (un joueur sans match revient à 1500). Le tout tient dans une seule
   transaction ; la vue matérialisée est rafraîchie après le commit.

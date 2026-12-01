@@ -35,6 +35,12 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   5 900 lignes dans `kicker_elo`, `kicker_elo_seasonal` et `mv_player_match_facts`) : recalcul en 1,17 s puis 0,77 s,
   sous les 3 s → pas d'index. Suppression d'un match non mesurée : aucun jeton `ADMIN` fourni → checklist de
   l'utilisateur.
+- **Tâche 10** : faite. Commit : voir `git log` (`fix(kicker): lock matches table during elo recalculation`).
+  Vérification : le test `should_lock_matches_table_until_commit_when_recalculating_elo` échouait avant le correctif
+  (`["AccessShareLock", "RowShareLock"]` sans `ShareRowExclusiveLock`) ; `./mvnw -B test` (Docker démarré) →
+  `BUILD SUCCESS`, 88 tests, 0 échec, 0 erreur, 0 ignoré ; `KickerMatchServiceDefaultEloRecalculationTests` : 3 tests,
+  `skipped="0"`. Image reconstruite, base gardée (1 523 matchs, 5 900 lignes par table d'ELO et dans la vue) :
+  recalcul au démarrage en 2,09 s puis 2,00 s, sous les 3 s.
 
 ## Mesures
 
@@ -43,6 +49,11 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 | Avant  | 1 523  | **30,9 s** (13:29:39,139 → 13:30:10,026)       |
 | Après (1er démarrage de la nouvelle image) | 1 523 | **1,17 s** (14:15:24,510 → 14:15:25,680) |
 | Après (redémarrage)                        | 1 523 | **0,77 s** (14:19:44,033 → 14:19:44,807) |
+| Après le verrou, tâche 10 (1er démarrage)  | 1 523 | **2,09 s** (16:07:47,878 → 16:07:49,971) |
+| Après le verrou, tâche 10 (redémarrage)    | 1 523 | **2,00 s** (16:08:27,054 → 16:08:29,050) |
+
+L'écart avec la tâche 9 ne vient pas du verrou (une instruction, sans attente en l'absence d'écriture concurrente) : les mesures
+de la vérification, sans verrou, donnaient déjà 2,06 s et 1,76 s. La durée varie avec la charge de la machine.
 
 La vue est comprise dans les deux cas : `DevBootstrapRunner` appelle `recalculateElo()` hors transaction, la façade
 valide sa transaction puis rafraîchit la vue (`afterCommit`) avant de rendre la main.
@@ -77,6 +88,13 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   `refreshAfterCommit`.
 - **Tâche 9** : `docker compose up -d db backend` au lieu de `make dev`, pour ne pas relancer le conteneur `tests`
   pendant la mesure. Mesure sous 3 s → pas de migration d'index ; la ligne P3 de dette sur l'index reste.
+- **Tâche 10** : un commentaire d'une ligne sur `lockForEloRecalculation()` (non demandé par le plan) dit ce que bloque
+  ce mode de verrou (écritures et second recalcul, pas les lectures). Dans `architecture/persistence.md`, le verrou est
+  décrit au mécanisme 2, comme le plan le demande (à côté du verrou des codes d'accès), en précisant « SQL natif ».
+  Test du verrou : `TransactionTemplate` de Spring Boot, terminé par `setRollbackOnly()` (aucune donnée laissée).
+  Interblocage avec `createMatch` écarté à la lecture : sa première écriture est l'`INSERT` du match (verrou de table
+  pris avant tout verrou de ligne), et le recalcul prend le sien avant toute écriture. L'attente réelle entre deux
+  transactions n'est pas testée : le test vérifie que le verrou est tenu jusqu'au commit.
 
 ## Raccourcis
 
