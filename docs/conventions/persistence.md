@@ -65,6 +65,12 @@ Choisir, dans l'ordre, la première option qui suffit :
 Toujours des paramètres liés, jamais de concaténation de chaîne. Une requête lancée pour chaque élément d'une liste
 (N+1) se remplace par une requête groupée (`findAllByMatchIdIn`).
 
+- **Écriture en masse** : `JdbcTemplate.batchUpdate` dans un fragment de repository, pas un `save` par ligne
+  (`KickerEloRepositoryCustomImpl.insertAll`, lots de 500).
+- **Fragment** : un seul par repository, l'interface `<Repository>Custom` implémentée par `<Repository>CustomImpl`
+  dans le même package ; le repository étend `<Repository>Custom`. Le suffixe `Impl` est imposé par Spring Data : mal
+  nommée, la classe n'est pas trouvée et l'application ne démarre pas (« No property insertAll found »).
+
 **État** : ⚠️ requêtes natives mappées sur des DTO (`PartnerStatsDTO`, `EloHistoryDTO`…) ; requêtes dans des boucles
 dans `getGlobalStats`, `getSeasonStats` et `getDuoStats`.
 

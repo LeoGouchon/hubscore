@@ -20,7 +20,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeasonal, KickerEloId> {
+public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeasonal, KickerEloId>,
+        KickerEloSeasonalRepositoryCustom {
 
     @Query("""
                 SELECT ke.eloAfterMatch

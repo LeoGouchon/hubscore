@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface KickerEloRepository extends JpaRepository<KickerElo, KickerEloId> {
+public interface KickerEloRepository extends JpaRepository<KickerElo, KickerEloId>, KickerEloRepositoryCustom {
     @Query("""
                 SELECT ke.eloAfterMatch
                 FROM KickerElo ke
