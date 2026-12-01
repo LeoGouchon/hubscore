@@ -147,11 +147,12 @@ public class KickerMatchServiceDefault implements KickerMatchService {
     @Transactional
     @Override
     public void deleteMatch(UUID id) {
+        // lock before reading the match: a concurrent deletion of the same match commits first, so this one gets a 404
+        // instead of a failed DELETE; taken after the DELETE, two concurrent deletions would deadlock
+        matchRepository.lockForEloRecalculation();
         KickerMatches match = matchRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("match not found: " + id));
 
-        // lock before the DELETE: taken after it, two concurrent deletions would wait for each other (deadlock)
-        matchRepository.lockForEloRecalculation();
         matchRepository.delete(match);
         // send the pending delete to the database so the recalculation does not read the deleted match
         matchRepository.flush();

@@ -55,6 +55,7 @@ class KickerMatchServiceDefaultTests {
 
         InOrder inOrder = inOrder(matchRepository, eloRecalculationService);
         inOrder.verify(matchRepository).lockForEloRecalculation();
+        inOrder.verify(matchRepository).findById(MATCH_ID);
         inOrder.verify(matchRepository).delete(match);
         inOrder.verify(matchRepository).flush();
         inOrder.verify(eloRecalculationService).recalculateElo();
@@ -65,7 +66,6 @@ class KickerMatchServiceDefaultTests {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.deleteMatch(MATCH_ID)).isInstanceOf(EntityNotFoundException.class);
-        verify(matchRepository, never()).lockForEloRecalculation();
         verify(matchRepository, never()).delete(any(KickerMatches.class));
         verifyNoInteractions(eloRecalculationService);
     }
