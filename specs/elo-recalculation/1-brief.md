@@ -110,8 +110,10 @@ Droits inchangés.
 - [ ] Global, saisonnier et ELO courants dans une seule transaction, y compris pour la suppression (revue).
 - [ ] Contrats inchangés : mêmes chemins, droits, statuts et corps de réponse.
 - [ ] `./mvnw -B test` : `BUILD SUCCESS`, Docker démarré pour que les tests PostgreSQL tournent.
-- [ ] `docs/tech-debt.md` : la ligne P1 « Recalcul complet de l'ELO non atomique » est retirée ; les lignes « index
-      sur le joueur » et « match créé pendant un recalcul » sont ajoutées (voir Hors périmètre).
+- [ ] Un match créé ou supprimé pendant un recalcul attend la fin du recalcul : verrou sur `kicker_matches` pris
+      jusqu'au commit (test PostgreSQL). Ajouté à la vérification.
+- [ ] `docs/tech-debt.md` : la ligne P1 « Recalcul complet de l'ELO non atomique » est retirée ; la ligne « index
+      sur le joueur » est ajoutée (voir Hors périmètre).
 - [ ] `docs/architecture/elo-and-stats.md` décrit le nouveau recalcul et la suppression.
 - [ ] Checklist de l'utilisateur : en prod, après le déploiement, le bouton de recalcul répond en moins de 3 s.
 
@@ -123,8 +125,6 @@ Droits inchangés.
   contrats).
 - **Fuseau des saisons** (`Europe/Paris` au lieu du fuseau de la JVM) : correctif dédié, qui change des ELO et doit
   aligner les requêtes de statistiques par saison.
-- **Match créé pendant un recalcul** : il peut partir d'un ELO périmé. Le risque existe déjà ; la fenêtre passe d'une
-  minute à quelques secondes. Ajouté à `docs/tech-debt.md`.
 - **Seed de dev** : il n'est pas modifié (migration déjà appliquée, dette `V9999` connue).
 - **Création d'un match** : son calcul d'ELO (un match à la fois) ne change pas.
 
@@ -150,6 +150,12 @@ Droits inchangés.
 - **ELO courants écrits par `PlayerService`** (ajouté à la planification) : le recalcul met à jour
   `player_kicker_informations` par le service du domaine `player_service`, pas par son repository (convention « un
   domaine en appelle un autre par son service »).
+- **Verrou sur `kicker_matches` pendant le recalcul** (ajouté à la vérification, décision de l'utilisateur) : la
+  revue a montré que le nouveau recalcul efface toute la table d'ELO après avoir lu les matchs. Un match validé entre
+  la lecture et l'effacement perdait donc ses lignes d'ELO, alors que l'ancien code ne donnait qu'un ELO périmé
+  (« le risque existe déjà » était faux). Le recalcul verrouille `kicker_matches` jusqu'au commit : une création ou
+  une suppression concurrente attend une à deux secondes, les lectures ne sont pas bloquées. Corrige aussi l'ELO
+  périmé, qui sortait du périmètre.
 - Pas d'ADR : décisions internes, faciles à défaire, sans surprise pour un futur lecteur.
 
 ## Glossaire

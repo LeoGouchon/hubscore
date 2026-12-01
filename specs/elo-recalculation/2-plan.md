@@ -2,8 +2,8 @@
 
 - **Statut** : validé (cycle des statuts : `specs/README.md`)
 - **Brief** : [1-brief.md](1-brief.md)
-- **Exécution** : un sous-agent par tâche (9 tâches) ; les tâches 1 et 9 (Docker, jeton éventuel) restent dans la
-  conversation.
+- **Exécution** : un sous-agent par tâche (9 tâches, plus 2 corrections après vérification) ; les tâches 1 et 9
+  (Docker, jeton éventuel) restent dans la conversation.
 
 **Objectif** : recalculer l'ELO global et saisonnier en mémoire, dans une seule transaction, en quelques secondes,
 avec des résultats identiques à l'implémentation actuelle.
@@ -413,3 +413,75 @@ Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/` (tests : même
       dette est alors retirée.
 - [ ] **Étape 4** : commit seulement si l'étape 3 a créé une migration :
       `perf(kicker): add player index on elo tables`.
+
+## Corrections après vérification
+
+Constats de la revue de la phase Vérifier ([4-verification.md](4-verification.md)), à corriger avant la PR. Les
+contraintes globales restent valables.
+
+### Tâche 10 : verrou sur `kicker_matches` pendant le recalcul
+
+**Problème** : la façade lit les matchs, calcule en mémoire, puis chaque variante efface toute sa table
+(`deleteAllInBatch`). Un match validé par un autre utilisateur entre la lecture et l'effacement perd ses lignes d'ELO
+jusqu'au recalcul suivant. Décision de l'utilisateur : verrouiller `kicker_matches` (voir les **Décisions** du brief).
+
+**Fichiers** :
+
+- Modifier : `kicker_match_service/repository/KickerMatchRepository.java`,
+  `kicker_match_service/service/impl/KickerEloRecalculationServiceDefault.java`,
+  `kicker_match_service/service/impl/KickerMatchServiceDefault.java`, `docs/architecture/elo-and-stats.md`,
+  `docs/architecture/persistence.md`, `docs/tech-debt.md`
+- Tester : `KickerMatchServiceDefaultEloRecalculationTests.java` (PostgreSQL),
+  `KickerEloRecalculationServiceDefaultTests.java`, `KickerMatchServiceDefaultTests.java`
+
+**Interfaces** :
+
+- Fournit : `void lockForEloRecalculation()` sur `KickerMatchRepository` :
+  `@Modifying @Query(value = "LOCK TABLE kicker_matches IN SHARE ROW EXCLUSIVE MODE", nativeQuery = true)`.
+  Ce mode bloque les `INSERT`, `UPDATE` et `DELETE` des autres transactions sur `kicker_matches` jusqu'au commit, et
+  un second recalcul (il entre en conflit avec lui-même) ; il ne bloque pas les lectures. PostgreSQL refuse un
+  `LOCK TABLE` hors transaction : la méthode n'est appelée que sous `@Transactional`.
+
+- [ ] **Étape 1** : test PostgreSQL `should_lock_matches_table_until_commit_when_recalculating_elo` : dans un
+      `TransactionTemplate`, appeler `recalculateElo()`, puis lire par `JdbcTemplate` (même connexion que la
+      transaction) `SELECT mode FROM pg_locks WHERE relation = 'kicker_matches'::regclass AND pid =
+      pg_backend_pid()` → contient `ShareRowExclusiveLock`. Le lancer avant le correctif : il échoue.
+- [ ] **Étape 2** : `KickerEloRecalculationServiceDefault.recalculateElo` appelle
+      `matchRepository.lockForEloRecalculation()` avant `getAllByOrderByCreatedAtAsc`. Test unitaire : compléter
+      `should_read_matches_once_and_recalculate_each_variant_then_refresh` avec un `InOrder` verrou → lecture.
+- [ ] **Étape 3** : `KickerMatchServiceDefault.deleteMatch` prend le verrou **avant** `delete` (après `findById`),
+      avec un commentaire d'une ligne : pris après le `DELETE`, deux suppressions simultanées s'attendraient l'une
+      l'autre (interblocage). La façade le reprend ensuite dans la même transaction, sans effet. Test unitaire :
+      `should_flush_deletion_before_recalculating_elo_when_match_exists` vérifie `lockForEloRecalculation` →
+      `delete` → `flush` → `recalculateElo` ; `should_throw_not_found_and_not_recalculate_when_match_is_missing`
+      vérifie aussi que le verrou n'est pas pris.
+- [ ] **Étape 4** : doc :
+    - `elo-and-stats.md`, « Recalcul complet » : le recalcul verrouille `kicker_matches` jusqu'au commit ; une
+      création ou une suppression concurrente attend la fin du recalcul, les lectures continuent ;
+    - `architecture/persistence.md`, mécanisme 2 : ajouter le verrou de table (`lockForEloRecalculation`, SQL natif
+      `LOCK TABLE`) à côté du verrou pessimiste des codes d'accès ;
+    - `tech-debt.md` : retirer la ligne P1 « Match créé pendant un recalcul ».
+- [ ] **Étape 5** : vérifier : `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, tests PostgreSQL exécutés ; puis
+      `docker compose build backend` et `docker compose up -d db backend` (`COMPOSE_PROJECT_NAME=hubscore-dev`), durée
+      du recalcul au démarrage dans les logs `[DEV]` → toujours sous 3 s. Aucun test H2 n'exécute la vraie façade ni
+      `deleteMatch` (`KickerMatchControllerTests` simule le service) : le SQL propre à PostgreSQL n'y casse rien.
+- [ ] **Étape 6** : commit `fix(kicker): lock matches table during elo recalculation`.
+
+### Tâche 11 : `refresh()` de la vue privé
+
+**Problème** : `PlayerMatchFactsViewService.refresh()` n'a plus d'appelant externe ; le laisser dans l'interface
+invite à rafraîchir la vue en pleine transaction, ce que la feature a supprimé.
+
+**Fichiers** :
+
+- Modifier : `kicker_match_service/service/PlayerMatchFactsViewService.java`,
+  `kicker_match_service/service/impl/PlayerMatchFactsViewServiceDefault.java`
+- Tester : `KickerEloRecalculationServiceDefaultTests.java`
+
+- [ ] **Étape 1** : retirer `refresh()` de l'interface ; dans l'implémentation, la méthode devient `private` (sans
+      `@Override`), appelée seulement par `refreshAfterCommit`.
+- [ ] **Étape 2** : retirer `verify(playerMatchFactsViewService, never()).refresh()` de
+      `KickerEloRecalculationServiceDefaultTests` (la méthode n'existe plus dans l'interface simulée).
+- [ ] **Étape 3** : vérifier : `grep -rn "refresh()" src docs` → seulement l'implémentation ; `./mvnw -B test` →
+      `BUILD SUCCESS`.
+- [ ] **Étape 4** : commit `refactor(kicker): make materialized view refresh private`.
