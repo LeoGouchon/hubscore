@@ -35,12 +35,16 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   5 900 lignes dans `kicker_elo`, `kicker_elo_seasonal` et `mv_player_match_facts`) : recalcul en 1,17 s puis 0,77 s,
   sous les 3 s → pas d'index. Suppression d'un match non mesurée : aucun jeton `ADMIN` fourni → checklist de
   l'utilisateur.
-- **Tâche 10** : faite. Commit : voir `git log` (`fix(kicker): lock matches table during elo recalculation`).
+- **Tâche 10** : faite. Commit `530d6df`.
   Vérification : le test `should_lock_matches_table_until_commit_when_recalculating_elo` échouait avant le correctif
   (`["AccessShareLock", "RowShareLock"]` sans `ShareRowExclusiveLock`) ; `./mvnw -B test` (Docker démarré) →
   `BUILD SUCCESS`, 88 tests, 0 échec, 0 erreur, 0 ignoré ; `KickerMatchServiceDefaultEloRecalculationTests` : 3 tests,
   `skipped="0"`. Image reconstruite, base gardée (1 523 matchs, 5 900 lignes par table d'ELO et dans la vue) :
   recalcul au démarrage en 2,09 s puis 2,00 s, sous les 3 s.
+- **Tâche 11** : faite. Commit : `refactor(kicker): make materialized view refresh private` (SHA dans `git log`).
+  Vérification : `grep -rn "\.refresh()\|void refresh()" src docs` → seulement `private void refresh()` dans
+  `PlayerMatchFactsViewServiceDefault` (aucune doc ne cite la méthode) ; `./mvnw -B test` (Docker démarré) →
+  `BUILD SUCCESS`, 88 tests, 0 échec, 0 erreur, 0 ignoré ; tests PostgreSQL exécutés (`skipped="0"`).
 
 ## Mesures
 
@@ -95,6 +99,9 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   Interblocage avec `createMatch` écarté à la lecture : sa première écriture est l'`INSERT` du match (verrou de table
   pris avant tout verrou de ligne), et le recalcul prend le sien avant toute écriture. L'attente réelle entre deux
   transactions n'est pas testée : le test vérifie que le verrou est tenu jusqu'au commit.
+- **Tâche 11** : le `grep "refresh()"` du plan ressort aussi le nom du test
+  `should_read_matches_once_and_recalculate_each_variant_then_refresh` (toujours juste : il vérifie
+  `refreshAfterCommit`), gardé tel quel ; contrôle refait avec un motif qui ne vise que les appels et la déclaration.
 
 ## Raccourcis
 

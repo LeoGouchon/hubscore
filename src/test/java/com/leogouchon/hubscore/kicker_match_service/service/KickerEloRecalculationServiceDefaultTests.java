@@ -38,6 +38,5 @@ class KickerEloRecalculationServiceDefaultTests {
         inOrder.verify(seasonalEloService).recalculateAll(matches);
         inOrder.verify(playerMatchFactsViewService).refreshAfterCommit();
         verify(matchRepository, times(1)).getAllByOrderByCreatedAtAsc();
-        verify(playerMatchFactsViewService, never()).refresh();
     }
 }
