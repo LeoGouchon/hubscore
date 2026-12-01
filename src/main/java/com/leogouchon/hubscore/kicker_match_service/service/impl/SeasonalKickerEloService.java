@@ -6,6 +6,7 @@ import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloSeasonalRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchRepository;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerEloService;
+import com.leogouchon.hubscore.kicker_match_service.service.KickerSeason;
 import com.leogouchon.hubscore.player_service.entity.PlayerKickerInformations;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import com.leogouchon.hubscore.player_service.repository.PlayerKickerInformationsRepository;
@@ -61,7 +62,7 @@ public class SeasonalKickerEloService implements KickerEloService {
                 .collect(Collectors.toMap(
                         Players::getId,
                         p -> kickerEloSeasonalRepository
-                                .findLastEloForSeason(p.getId(), this.getSeason(match.getCreatedAt()).year, this.getSeason(match.getCreatedAt()).quarter)
+                                .findLastEloForSeason(p.getId(), KickerSeason.of(match.getCreatedAt()).year(), KickerSeason.of(match.getCreatedAt()).quarter())
                                 .orElse(eloCalculator.getInitialELo())
                 ));
 
@@ -129,8 +130,8 @@ public class SeasonalKickerEloService implements KickerEloService {
         elo.setEloAfterMatch(after);
         elo.setEloChange(delta);
         elo.setCreatedAt(new Timestamp(System.currentTimeMillis()));
-        elo.setSeasonQuarter(this.getSeason(match.getCreatedAt()).quarter);
-        elo.setSeasonYear(this.getSeason(match.getCreatedAt()).year);
+        elo.setSeasonQuarter(KickerSeason.of(match.getCreatedAt()).quarter());
+        elo.setSeasonYear(KickerSeason.of(match.getCreatedAt()).year());
 
         kickerEloSeasonalRepository.save(elo);
 
@@ -145,13 +146,6 @@ public class SeasonalKickerEloService implements KickerEloService {
         playerKickerInformationsRepository.save(info);
     }
 
-    public Season getSeason(Timestamp date) {
-        int year = date.toLocalDateTime().getYear();
-        int month = date.toLocalDateTime().getMonthValue();
-        int quarter = (month - 1) / 3 + 1;
-        return new Season(year, quarter);
-    }
-
     @Override
     @Transactional
     public void recalculateFromDate(Timestamp cutoff) {
@@ -161,8 +155,5 @@ public class SeasonalKickerEloService implements KickerEloService {
         for (KickerMatches match : matches) {
             this.calculateElo(match);
         }
-    }
-
-    public record Season(int year, int quarter) {
     }
 }

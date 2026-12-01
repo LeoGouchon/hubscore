@@ -100,7 +100,7 @@ Un joueur qui a joué au moins un match dans les 90 jours précédant la date de
 Un joueur qui apparaît au classement. Au classement depuis le début : au moins 10 matchs et actif. Au classement d'une
 saison : au moins 10 matchs dans la saison. Son ELO n'est montré qu'à partir de 10 matchs, qu'il soit actif ou non.
 
-**Saison** (`SeasonStatsResponseDTO`, `seasonYear`, `seasonQuarter`) :
+**Saison** (`KickerSeason`, `SeasonStatsResponseDTO`, `seasonYear`, `seasonQuarter`) :
 Un trimestre civil (année et trimestre T1 à T4). Les classements et l'ELO saisonnier sont calculés par saison.
 _À éviter_ : période, année.
 
