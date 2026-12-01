@@ -1,6 +1,6 @@
 # Journal d'exécution : accélérer le recalcul de l'ELO
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 Le diff de la feature se calcule par `git diff origin/dev...HEAD` (depuis la base commune avec `dev`) : il reste
@@ -112,8 +112,17 @@ Aucun commentaire `shortcut:` laissé dans le code.
 - **Construit** : une façade `KickerEloRecalculationService` lit les matchs une fois et les passe à l'ELO global et
   saisonnier. Chacun recalcule en mémoire (`calculateDeltas`, `KickerSeason`), efface sa table en une requête,
   réinsère par lots JDBC et écrit les ELO courants par `PlayerService`. Tout tient dans une transaction, celle de
-  `deleteMatch` lors d'une suppression ; le recalcul partiel a disparu. Recalcul sur 1 523 matchs : 30,9 s → 0,8–1,2 s.
+  `deleteMatch` lors d'une suppression ; le recalcul partiel a disparu. Recalcul sur 1 523 matchs : 30,9 s → 0,8–2,1 s
+  selon la charge de la machine.
+- **Corrections après vérification** : le recalcul et la suppression verrouillent `kicker_matches`
+  (`SHARE ROW EXCLUSIVE`) jusqu'au commit : un match écrit pendant un recalcul attend au lieu de perdre ses lignes
+  d'ELO (tâche 10, `530d6df`) ; `refresh()` de la vue est privé, seul `refreshAfterCommit` reste public (tâche 11,
+  `7d1d5bf`).
 - **À regarder en priorité en vérification** :
+  - verrou de la tâche 10 : pris avant toute écriture dans le recalcul et avant le `DELETE` dans `deleteMatch`
+    (pas d'interblocage entre deux suppressions, ni avec `createMatch`, dont la première écriture est l'`INSERT` du
+    match) ; l'attente réelle d'une écriture concurrente n'est pas testée, seulement la tenue du verrou jusqu'au
+    commit ;
   - atomicité réelle : `JdbcTemplate.insertAll` et `deleteAllInBatch` dans la transaction JPA (même connexion), et
     un échec du recalcul pendant `deleteMatch` qui annule la suppression (non testé directement) ;
   - `created_at` des lignes d'ELO désormais posé par `DEFAULT NOW()` (même horodatage pour tout un recalcul) ;
