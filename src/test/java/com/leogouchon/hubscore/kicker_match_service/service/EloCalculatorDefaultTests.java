@@ -2,6 +2,8 @@ package com.leogouchon.hubscore.kicker_match_service.service;
 
 import com.leogouchon.hubscore.kicker_match_service.service.impl.EloCalculatorDefault;
 import com.leogouchon.hubscore.player_service.entity.Players;
+import com.leogouchon.hubscore.testutil.TestKickerMatches;
+import com.leogouchon.hubscore.testutil.TestPlayers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -190,5 +192,37 @@ class EloCalculatorDefaultTest {
         double result = eloCalculator.expectedResult(1400, 1600);
 
         assertThat(result).isLessThan(0.5);
+    }
+
+    // --------------------
+    // calculateDeltas
+    // --------------------
+
+    @Test
+    void should_return_opposite_deltas_when_1v1_between_equal_elos() {
+        UUID playerBId = UUID.randomUUID();
+        Players playerB = TestPlayers.player(playerBId);
+
+        Map<UUID, Integer> deltas = eloCalculator.calculateDeltas(
+                TestKickerMatches.singlesMatch(UUID.randomUUID(), player1, playerB, 10, 5),
+                Map.of(player1Id, 1500, playerBId, 1500)
+        );
+
+        assertThat(deltas).containsExactlyInAnyOrderEntriesOf(Map.of(player1Id, 13, playerBId, -13));
+    }
+
+    @Test
+    void should_use_team_average_when_2v2() {
+        UUID player1BId = UUID.randomUUID();
+        UUID player2BId = UUID.randomUUID();
+
+        Map<UUID, Integer> deltas = eloCalculator.calculateDeltas(
+                TestKickerMatches.match(UUID.randomUUID(), player1, player2,
+                        TestPlayers.player(player1BId), TestPlayers.player(player2BId), 10, 5),
+                Map.of(player1Id, 1600, player2Id, 1400, player1BId, 1500, player2BId, 1500)
+        );
+
+        assertThat(deltas).containsExactlyInAnyOrderEntriesOf(
+                Map.of(player1Id, 13, player2Id, 13, player1BId, -13, player2BId, -13));
     }
 }
