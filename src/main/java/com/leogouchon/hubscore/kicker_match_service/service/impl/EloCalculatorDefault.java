@@ -1,9 +1,11 @@
 package com.leogouchon.hubscore.kicker_match_service.service.impl;
 
+import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.service.EloCalculatorService;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -72,5 +74,25 @@ public class EloCalculatorDefault implements EloCalculatorService {
 
     public double expectedResult(double eloTeamA, double eloTeamB) {
         return 1.0 / (1.0 + Math.pow(10, (eloTeamB - eloTeamA) / 600.0)); // https://en.wikipedia.org/wiki/Elo_rating_system#cite_note-29
+    }
+
+    public Map<UUID, Integer> calculateDeltas(KickerMatches match, Map<UUID, Integer> currentElos) {
+        int scoreA = match.getScoreA();
+        int scoreB = match.getScoreB();
+        int k = calculateK(Math.abs(scoreA - scoreB));
+        double expectedA = expectedResult(
+                averageElo(match.getPlayer1A(), match.getPlayer2A(), currentElos),
+                averageElo(match.getPlayer1B(), match.getPlayer2B(), currentElos)
+        );
+        int deltaA = calculateDeltaElo(k, getScore(scoreA, scoreB), expectedA);
+        // Computed on its own rather than -deltaA, to keep the rounding of GlobalKickerEloService.calculateElo
+        int deltaB = calculateDeltaElo(k, getScore(scoreB, scoreA), 1 - expectedA);
+
+        Map<UUID, Integer> deltas = new HashMap<>();
+        deltas.put(match.getPlayer1A().getId(), deltaA);
+        if (match.getPlayer2A() != null) deltas.put(match.getPlayer2A().getId(), deltaA);
+        deltas.put(match.getPlayer1B().getId(), deltaB);
+        if (match.getPlayer2B() != null) deltas.put(match.getPlayer2B().getId(), deltaB);
+        return deltas;
     }
 }

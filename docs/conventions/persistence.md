@@ -65,6 +65,12 @@ Choisir, dans l'ordre, la première option qui suffit :
 Toujours des paramètres liés, jamais de concaténation de chaîne. Une requête lancée pour chaque élément d'une liste
 (N+1) se remplace par une requête groupée (`findAllByMatchIdIn`).
 
+- **Écriture en masse** : `JdbcTemplate.batchUpdate` dans un fragment de repository, pas un `save` par ligne
+  (`KickerEloRepositoryCustomImpl.insertAll`, lots de 500).
+- **Fragment** : un seul par repository, l'interface `<Repository>Custom` implémentée par `<Repository>CustomImpl`
+  dans le même package ; le repository étend `<Repository>Custom`. Le suffixe `Impl` est imposé par Spring Data : mal
+  nommée, la classe n'est pas trouvée et l'application ne démarre pas (« No property insertAll found »).
+
 **État** : ⚠️ requêtes natives mappées sur des DTO (`PartnerStatsDTO`, `EloHistoryDTO`…) ; requêtes dans des boucles
 dans `getGlobalStats`, `getSeasonStats` et `getDuoStats`.
 
@@ -81,9 +87,7 @@ dans `getGlobalStats`, `getSeasonStats` et `getDuoStats`.
   [api-design.md](api-design.md#erreurs)).
 
 **État** : ⚠️ `open-in-view` non configuré (actif par défaut) ; `readOnly` seulement sur
-`KickerStatServiceDefault.getGlobalStats` ;
-`PlayerServiceDefault` utilise `jakarta.transaction.Transactional` ; le recalcul complet de l'ELO enchaîne deux
-transactions `REQUIRES_NEW` sans transaction englobante (un échec du saisonnier laisse le global recalculé).
+`KickerStatServiceDefault.getGlobalStats`.
 
 ## Données dérivées
 
@@ -93,5 +97,6 @@ des matchs. Toute écriture sur `kicker_matches` passe par **une façade unique*
 Un appelant n'enchaîne pas lui-même les deux implémentations ni le rafraîchissement
 ([project-structure.md](project-structure.md#plusieurs-implémentations)).
 
-**État** : ⚠️ `KickerMatchServiceDefault` appelle les deux qualifiers et le rafraîchissement dans chaque méthode
-d'écriture. Détail du calcul : [../architecture/elo-and-stats.md](../architecture/elo-and-stats.md).
+**État** : ⚠️ la façade existe et délègue à `List<KickerEloService>` pour le recalcul complet et la suppression d'un
+match, mais `KickerMatchServiceDefault.createMatch` appelle encore les deux qualifiers et le rafraîchissement. Détail
+du calcul : [../architecture/elo-and-stats.md](../architecture/elo-and-stats.md).

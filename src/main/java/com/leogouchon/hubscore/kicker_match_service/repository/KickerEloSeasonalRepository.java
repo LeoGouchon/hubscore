@@ -20,7 +20,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeasonal, KickerEloId> {
+public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeasonal, KickerEloId>,
+        KickerEloSeasonalRepositoryCustom {
 
     @Query("""
                 SELECT ke.eloAfterMatch
@@ -224,8 +225,6 @@ public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeas
             @Param("matchIds") List<UUID> matchIds,
             @Param("minRankedMatches") int minRankedMatches
     );
-
-    void deleteByMatchCreatedAtAfter(Timestamp date);
 
     @Query(value = """
             SELECT

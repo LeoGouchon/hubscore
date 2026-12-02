@@ -81,6 +81,11 @@ L'ELO calculé sur tous les matchs depuis le début.
 **ELO saisonnier** (`KickerEloSeasonal`, `playerCurrentSeasonalElo`) :
 L'ELO calculé uniquement sur les matchs d'une saison ; il repart de la valeur de départ à chaque saison.
 
+**Recalcul de l'ELO** (`recalculateElo`) :
+L'opération qui efface puis recalcule l'ELO global et l'ELO saisonnier de tous les joueurs à partir de tous les
+matchs, dans l'ordre chronologique. Un admin la lance, et la suppression d'un match la déclenche.
+_À éviter_ : recalcul global (confusion avec l'ELO global seul).
+
 **Gain d'ELO** (`eloChange`, `eloWinTeamA`, `eloWinTeamB`) :
 Les points d'ELO gagnés ou perdus par un joueur, ou par chaque joueur d'une équipe, sur un match.
 _À éviter_ : delta (seul), points. `deltaElo` est un champ déprécié de l'API.
@@ -95,7 +100,7 @@ Un joueur qui a joué au moins un match dans les 90 jours précédant la date de
 Un joueur qui apparaît au classement. Au classement depuis le début : au moins 10 matchs et actif. Au classement d'une
 saison : au moins 10 matchs dans la saison. Son ELO n'est montré qu'à partir de 10 matchs, qu'il soit actif ou non.
 
-**Saison** (`SeasonStatsResponseDTO`, `seasonYear`, `seasonQuarter`) :
+**Saison** (`KickerSeason`, `SeasonStatsResponseDTO`, `seasonYear`, `seasonQuarter`) :
 Un trimestre civil (année et trimestre T1 à T4). Les classements et l'ELO saisonnier sont calculés par saison.
 _À éviter_ : période, année.
 

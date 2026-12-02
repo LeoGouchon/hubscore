@@ -65,8 +65,8 @@ Quand une interface a plusieurs implémentations (ELO global et ELO saisonnier p
   injecte `List<KickerEloService>` et fait l'enchaînement complet (dont le rafraîchissement de la vue). Les appelants
   ne connaissent que la façade : une variante ajoutée demain ne demande de modifier aucun appelant.
 
-**État** : ⚠️ l'ELO est dans le second cas mais sans façade : `KickerMatchServiceDefault` appelle les deux qualifiers et
-le rafraîchissement dans chaque écriture.
+**État** : ⚠️ la façade `KickerEloRecalculationService` sert au recalcul complet et à la suppression d'un match, mais
+`KickerMatchServiceDefault.createMatch` appelle encore les deux qualifiers et le rafraîchissement.
 
 ## Fichiers satellites
 

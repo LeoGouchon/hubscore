@@ -9,13 +9,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.sql.Timestamp;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface KickerEloRepository extends JpaRepository<KickerElo, KickerEloId> {
+public interface KickerEloRepository extends JpaRepository<KickerElo, KickerEloId>, KickerEloRepositoryCustom {
     @Query("""
                 SELECT ke.eloAfterMatch
                 FROM KickerElo ke
@@ -54,8 +53,6 @@ public interface KickerEloRepository extends JpaRepository<KickerElo, KickerEloI
             @Param("matchIds") List<UUID> matchIds,
             @Param("minRankedMatches") int minRankedMatches
     );
-
-    void deleteByMatchCreatedAtAfter(Timestamp date);
 
     @Query(value = """
             WITH history_player_elo AS (

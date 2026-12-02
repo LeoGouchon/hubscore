@@ -4,19 +4,21 @@ import com.leogouchon.hubscore.kicker_match_service.entity.KickerElo;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerEloId;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloRepository;
-import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchRepository;
+import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloRow;
 import com.leogouchon.hubscore.kicker_match_service.service.EloCalculatorService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerEloService;
 import com.leogouchon.hubscore.player_service.entity.PlayerKickerInformations;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import com.leogouchon.hubscore.player_service.repository.PlayerKickerInformationsRepository;
+import com.leogouchon.hubscore.player_service.service.PlayerService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,20 +29,20 @@ import java.util.stream.Stream;
 @Service
 @Qualifier("globalEloService")
 public class GlobalKickerEloService implements KickerEloService {
-    private final KickerMatchRepository matchRepository;
     private final KickerEloRepository kickerEloRepository;
     private final PlayerKickerInformationsRepository playerKickerInformationsRepository;
     private final EloCalculatorService eloCalculator;
+    private final PlayerService playerService;
 
     @Autowired
     public GlobalKickerEloService(EloCalculatorService eloCalculatorService,
                                   KickerEloRepository kickerEloRepository,
                                   PlayerKickerInformationsRepository playerKickerInformationsRepository,
-                                  KickerMatchRepository matchRepository) {
+                                  PlayerService playerService) {
         this.kickerEloRepository = kickerEloRepository;
         this.playerKickerInformationsRepository = playerKickerInformationsRepository;
-        this.matchRepository = matchRepository;
         this.eloCalculator = eloCalculatorService;
+        this.playerService = playerService;
     }
 
     @Override
@@ -121,30 +123,23 @@ public class GlobalKickerEloService implements KickerEloService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recalculateAllElo() {
-        List<PlayerKickerInformations> players = playerKickerInformationsRepository.findAll();
-        for (PlayerKickerInformations player : players) {
-            player.setPlayerCurrentElo(eloCalculator.getInitialELo());
-        }
-        playerKickerInformationsRepository.saveAll(players);
-
-        kickerEloRepository.deleteAll();
-
-        List<KickerMatches> matches = matchRepository.getAllByOrderByCreatedAtAsc();
-        for (KickerMatches match : matches) {
-            this.calculateElo(match);
-        }
-    }
-
-    @Override
     @Transactional
-    public void recalculateFromDate(Timestamp cutoff) {
-        kickerEloRepository.deleteByMatchCreatedAtAfter(cutoff);
-
-        List<KickerMatches> matches = matchRepository.findAllByCreatedAtAfterOrderByCreatedAtAsc(cutoff);
+    public void recalculateAll(List<KickerMatches> matches) {
+        Map<UUID, Integer> currentElos = new HashMap<>();
+        List<KickerEloRow> rows = new ArrayList<>();
         for (KickerMatches match : matches) {
-            this.calculateElo(match);
+            Stream.of(match.getPlayer1A(), match.getPlayer2A(), match.getPlayer1B(), match.getPlayer2B())
+                    .filter(Objects::nonNull)
+                    .forEach(player -> currentElos.putIfAbsent(player.getId(), eloCalculator.getInitialELo()));
+            // deltas are all computed from the elos before the match, so updating the map below is safe
+            eloCalculator.calculateDeltas(match, currentElos).forEach((playerId, delta) -> {
+                int before = currentElos.get(playerId);
+                rows.add(new KickerEloRow(match.getId(), playerId, before, before + delta));
+                currentElos.put(playerId, before + delta);
+            });
         }
+        kickerEloRepository.deleteAllInBatch();
+        kickerEloRepository.insertAll(rows);
+        playerService.updateKickerCurrentElos(currentElos, eloCalculator.getInitialELo());
     }
 }

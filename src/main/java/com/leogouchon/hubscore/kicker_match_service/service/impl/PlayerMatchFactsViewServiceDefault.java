@@ -15,11 +15,6 @@ public class PlayerMatchFactsViewServiceDefault implements PlayerMatchFactsViewS
     }
 
     @Override
-    public void refresh() {
-        jdbcTemplate.execute("REFRESH MATERIALIZED VIEW mv_player_match_facts");
-    }
-
-    @Override
     public void refreshAfterCommit() {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             refresh();
@@ -32,5 +27,9 @@ public class PlayerMatchFactsViewServiceDefault implements PlayerMatchFactsViewS
                 refresh();
             }
         });
+    }
+
+    private void refresh() {
+        jdbcTemplate.execute("REFRESH MATERIALIZED VIEW mv_player_match_facts");
     }
 }

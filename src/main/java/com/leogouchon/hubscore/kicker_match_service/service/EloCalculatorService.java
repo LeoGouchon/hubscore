@@ -1,5 +1,6 @@
 package com.leogouchon.hubscore.kicker_match_service.service;
 
+import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.player_service.entity.Players;
 
 import java.util.Map;
@@ -17,4 +18,6 @@ public interface EloCalculatorService {
     double expectedResult(double eloTeamA, double eloTeamB);
 
     int getInitialELo();
+
+    Map<UUID, Integer> calculateDeltas(KickerMatches match, Map<UUID, Integer> currentElos);
 }
