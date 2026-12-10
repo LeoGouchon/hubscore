@@ -24,6 +24,29 @@ class AchievementCatalogTests {
     }
 
     @Test
+    void should_list_catalogue_in_order() {
+        AchievementCatalog catalog = new AchievementCatalog(List.of(
+                new SeasonThirdAchievementRule(),
+                new EloPeakAchievementRule(),
+                new WinsAchievementRule(),
+                new SeasonChampionAchievementRule(),
+                new DistinctPartnersAchievementRule(),
+                new SeasonRunnerUpAchievementRule(),
+                new MatchesPlayedAchievementRule()
+        ));
+
+        assertThat(catalog.rules()).extracting(AchievementRule::code).containsExactly(
+                "MATCHES_PLAYED",
+                "WINS",
+                "DISTINCT_PARTNERS",
+                "ELO_PEAK",
+                "SEASON_CHAMPION",
+                "SEASON_RUNNER_UP",
+                "SEASON_THIRD"
+        );
+    }
+
+    @Test
     void should_reject_duplicate_codes() {
         List<AchievementRule> rules = List.of(new WinsAchievementRule(), new FixedRule("WINS", List.of(1, 2)));
 

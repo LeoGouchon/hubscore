@@ -14,6 +14,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 109 tests, 0 échec, 0 erreur, 0 ignoré.
 - **Tâche 3** : faite. Commit `feat(kicker): add achievement rules for matches, wins and partners`. Vérification :
   `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 125 tests, 0 échec, 0 erreur, 0 ignoré.
+- **Tâche 4** : faite. Commit `feat(kicker): add elo peak and season podium achievement rules`. Vérification :
+  `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 136 tests, 0 échec, 0 erreur, 0 ignoré.
 
 ## Décisions
 
