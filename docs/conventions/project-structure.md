@@ -22,6 +22,7 @@ com.leogouchon.hubscore
     ├── exception/
     ├── repository/
     │   └── projection/
+    ├── scheduling/            tâches planifiées et actions au démarrage : appellent un service, comme un controller
     ├── service/               interfaces
     │   ├── achievement/       règles des succès (une classe par succès) et leurs types
     │   └── impl/              implémentations XxxServiceDefault

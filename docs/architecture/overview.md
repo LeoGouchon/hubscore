@@ -92,5 +92,6 @@ Les refus émis par les filtres de Spring Security (jeton absent ou invalide : `
 
 ## Tâches de fond
 
-- `DevBootstrapRunner` (profil `dev`) : recalcule tout l'ELO au démarrage.
-- `@EnableScheduling` est actif, mais aucune tâche `@Scheduled` n'existe aujourd'hui.
+- `DevBootstrapRunner` (profil `dev`) : recalcule tout l'ELO (et réévalue les succès) au démarrage.
+- `KickerAchievementScheduler` (hors profil `test`) : rattrapage des succès au démarrage et, toutes les heures,
+  podium de la dernière saison terminée ([achievements.md](achievements.md)).

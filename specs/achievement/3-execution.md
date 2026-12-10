@@ -23,6 +23,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   Vérification : `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 163 tests, 0 échec, 0 erreur, 0 ignoré ; tests
   existants de création et d'ELO verts (`KickerMatchServiceDefaultEloRecalculationTests`) ; ELO à la création égal à
   celui du recalcul complet.
+- **Tâche 7** : faite. Commit `feat(kicker): catch up achievements on startup and award season podium hourly`.
+  Vérification : `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 169 tests, 0 échec, 0 erreur, 0 ignoré.
 
 ## Décisions
 
@@ -44,6 +46,11 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   code d'accès reste unitaire (`handleMatchCreated` appelé, code marqué utilisé) ; l'évaluation après le commit
   englobant de `createMatchWithCode` se vérifie par `curl` en conditions réelles (point de vigilance 1). La doc
   `elo-and-stats.md` pointe déjà vers `achievements.md`, créé à la tâche 7.
+- **Tâche 7** : la section « Tâches de fond » de `docs/architecture/overview.md`, absente de la carte des fichiers,
+  est aussi mise à jour : elle disait qu'aucune tâche `@Scheduled` n'existait. En profil `dev`, le rattrapage et
+  `DevBootstrapRunner` réévaluent tous deux les succès au démarrage : travail en double, sérialisé par le verrou, sans
+  effet sur le résultat (l'évaluation est idempotente). `achievements.md` pointe déjà vers
+  `process/add-an-achievement.md`, créé à la tâche 8.
 
 ## Raccourcis
 
