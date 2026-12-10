@@ -12,6 +12,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   relancé avec `-Dspring.jpa.hibernate.ddl-auto=validate` : vert.
 - **Tâche 2** : faite. Commit `feat(kicker): add season bounds and achievement history queries`. Vérification :
   `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 109 tests, 0 échec, 0 erreur, 0 ignoré.
+- **Tâche 3** : faite. Commit `feat(kicker): add achievement rules for matches, wins and partners`. Vérification :
+  `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 125 tests, 0 échec, 0 erreur, 0 ignoré.
 
 ## Décisions
 
@@ -21,6 +23,9 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   created_at DESC, match_id DESC`) pour choisir l'ELO de fin de saison ; sans ça, le podium pourrait changer d'une
   évaluation à l'autre et casser l'idempotence. Le classement affiché, lui, ne départage pas ce cas : un écart n'est
   possible qu'avec deux matchs d'un même joueur enregistrés à la même microseconde.
+- **Tâche 3** : `TestPlayedMatches` reçoit aussi `historyRow(...)`, une ligne `PlayerMatchHistoryProjection` en
+  mémoire, utile à `PlayedMatchTests` puis aux tests Mockito du service d'évaluation (tâche 5) ; un test de plus que
+  le plan, `WinsAchievementRuleTests.should_return_zero_when_every_match_is_lost`.
 
 ## Raccourcis
 
