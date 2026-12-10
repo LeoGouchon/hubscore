@@ -112,7 +112,10 @@ controller ne construit pas de réponse d'erreur : le service lève une exceptio
 
 **État** : ⚠️ toute `RuntimeException` sort en `400` avec son message : un refus de `@PreAuthorize` sort donc en `400`
 au lieu de `403`, un doublon en `400` au lieu de `409`, une erreur SQL avec son texte. Les codes d'accès invalides
-sortent en `401`. Les `401` et `403` de Spring Security n'ont pas le format commun.
+sortent en `401`. Les `401` et `403` de Spring Security n'ont pas le format commun. Écart accepté (brief des succès) :
+en attendant l'extension de `ResponseEntityExceptionHandler`, un `@ExceptionHandler` ciblé traduit
+`MethodArgumentTypeMismatchException` en `400` `"Invalid value for parameter '<nom>'"`, sans la valeur saisie ; il
+sera fondu dans `handleExceptionInternal` à la migration. `PlayerNotFoundException` → `404` suit déjà la cible.
 
 ## Pagination
 

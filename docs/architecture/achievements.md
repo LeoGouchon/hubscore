@@ -116,3 +116,32 @@ disparaît. Le rattrapage est idempotent ; un échec est journalisé et n'empêc
 
 `KickerAchievementScheduler` est `@Profile("!test")` : ni le rattrapage ni le passage horaire ne tournent dans les
 tests qui démarrent l'application (`HubscoreApplicationTests` le vérifie). Ils se testent unitairement.
+
+## Lecture
+
+`GET /api/v1/kicker/players/{playerId}/achievements` (public, sans pagination : le catalogue grandit par déploiement,
+pas avec les données) passe par `KickerAchievementController` et `KickerAchievementServiceDefault`. La lecture ne
+recalcule rien et n'écrit rien : elle renvoie **tout le catalogue**, dans son ordre, depuis les agrégats du joueur.
+
+```json
+[
+  {
+    "code": "WINS",
+    "level": 2,
+    "currentValue": 37,
+    "levels": [
+      { "level": 1, "threshold": 10, "unlockedAt": "2025-03-04T12:31:00Z" },
+      { "level": 2, "threshold": 25, "unlockedAt": "2025-06-18T17:02:00Z" },
+      { "level": 3, "threshold": 50, "unlockedAt": null }
+    ]
+  }
+]
+```
+
+- `level` : plus haut niveau obtenu, `0` si aucun ; `levels` : tous les niveaux, avec leur seuil et leur date
+  (`null` si non obtenu), construits par `KickerAchievementResponseDTO.of`.
+- **Joueur sans agrégat** pour un succès (aucun match depuis l'ajout de la règle, ou aucun match du tout) : le succès
+  est quand même renvoyé, niveau `0`, avec la valeur d'un historique vide (`0`, ou `null` pour le Sommet d'ELO).
+- Joueur inconnu : `404` `"Player not found"` ; identifiant mal formé : `400`
+  `"Invalid value for parameter 'playerId'"`.
+- kicker-app gère libellés et icônes, et ignore un code qu'il ne connaît pas.

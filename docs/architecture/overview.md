@@ -74,8 +74,10 @@ Exemple : `POST /api/v1/kicker/matches`.
 | Exception                                                                     | Statut                 |
 | ----------------------------------------------------------------------------- | ---------------------- |
 | `MethodArgumentNotValidException` (corps invalide)                            | 400, `errors` par champ |
+| `MethodArgumentTypeMismatchException` (paramètre mal typé, UUID mal formé)    | 400, `"Invalid value for parameter '<nom>'"` |
 | `InvalidKickerMatchAccessCodeException`, `InactiveKickerMatchAccessCodeException` | 401                 |
 | `ResponseStatusException`                                                     | le statut porté        |
+| `PlayerNotFoundException`                                                     | 404                    |
 | `EntityNotFoundException`                                                     | 404                    |
 | toute autre `RuntimeException`                                                | 400 avec son message   |
 

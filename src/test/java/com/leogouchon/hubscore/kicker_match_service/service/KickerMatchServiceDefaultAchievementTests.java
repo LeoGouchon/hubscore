@@ -1,5 +1,9 @@
 package com.leogouchon.hubscore.kicker_match_service.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.leogouchon.hubscore.kicker_match_service.dto.KickerAchievementLevelResponseDTO;
+import com.leogouchon.hubscore.kicker_match_service.dto.KickerAchievementResponseDTO;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerPlayerAchievements;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerPlayerAchievementRepository;
@@ -7,6 +11,7 @@ import com.leogouchon.hubscore.testutil.SwitchableTestAchievementRule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -14,6 +19,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -29,12 +35,15 @@ import java.util.stream.Collectors;
 import static com.leogouchon.hubscore.testutil.TestKickerMatchRows.insertPlayer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // No @Transactional: the services commit their own transaction, as in production (evaluation after the commit).
 // Ignore a local ./config/application.yml (dev profile, seed data) so the test runs as in CI.
 @SpringBootTest(properties = "spring.config.location=classpath:/")
 @ActiveProfiles({"test", "postgres"})
 @Testcontainers(disabledWithoutDocker = true)
+@AutoConfigureMockMvc
 @Import(KickerMatchServiceDefaultAchievementTests.TestRuleConfig.class)
 class KickerMatchServiceDefaultAchievementTests {
     private static final UUID A = UUID.fromString("00000000-0000-0000-0000-00000000000a");
@@ -67,6 +76,12 @@ class KickerMatchServiceDefaultAchievementTests {
 
     @Autowired
     private SwitchableTestAchievementRule testRule;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
@@ -191,6 +206,29 @@ class KickerMatchServiceDefaultAchievementTests {
         assertThat(eloSnapshot()).isEqualTo(atCreation);
         assertThat(atCreation.get("global")).hasSize(12);
         assertThat(atCreation.get("seasonal")).hasSize(12);
+    }
+
+    // A rule known only to this test: added without migration, evaluated, stored and read like the others.
+    @Test
+    void should_evaluate_store_and_return_rule_added_only_in_test() throws Exception {
+        KickerMatches first = matchService.createMatch(A, null, B, null, 10, 5, null);
+        KickerMatches second = matchService.createMatch(A, null, B, null, 10, 5, null);
+
+        String body = mockMvc.perform(get("/api/v1/kicker/players/{playerId}/achievements", A))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        List<KickerAchievementResponseDTO> achievements = objectMapper.readValue(body, new TypeReference<>() {
+        });
+        assertThat(achievements).extracting(KickerAchievementResponseDTO::code).containsExactlyElementsOf(CATALOGUE);
+        KickerAchievementResponseDTO testAchievement = achievements.get(7);
+        assertThat(testAchievement.level()).isEqualTo(2);
+        assertThat(testAchievement.currentValue()).isEqualTo(2);
+        assertThat(testAchievement.levels()).extracting(KickerAchievementLevelResponseDTO::unlockedAt)
+                .containsExactly(createdAt(first), createdAt(second));
+        assertThat(count("""
+                SELECT COUNT(*) FROM kicker_player_achievements WHERE player_id = ? AND achievement_code = 'TEST_ACHIEVEMENT'
+                """, A)).isEqualTo(1);
     }
 
     private Map<String, KickerPlayerAchievements> achievementsOf(UUID player) {

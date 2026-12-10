@@ -3,6 +3,7 @@ package com.leogouchon.hubscore.common.config;
 import com.leogouchon.hubscore.common.dto.ApiErrorResponseDTO;
 import com.leogouchon.hubscore.kicker_match_service.exception.InactiveKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
+import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +11,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
@@ -34,6 +36,19 @@ public class GlobalExceptionHandler {
     })
     public ResponseEntity<ApiErrorResponseDTO> handleKickerMatchAccessCodeException(RuntimeException e) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiErrorResponseDTO(e.getMessage()));
+    }
+
+    @ExceptionHandler(PlayerNotFoundException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handlePlayerNotFoundException(PlayerNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponseDTO(e.getMessage()));
+    }
+
+    // Targeted handler until this class extends ResponseEntityExceptionHandler (see tech debt): never echo the value.
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleMethodArgumentTypeMismatchException(
+            MethodArgumentTypeMismatchException e) {
+        return ResponseEntity.badRequest()
+                .body(new ApiErrorResponseDTO("Invalid value for parameter '" + e.getName() + "'"));
     }
 
     @ExceptionHandler(RuntimeException.class)

@@ -25,6 +25,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   celui du recalcul complet.
 - **Tâche 7** : faite. Commit `feat(kicker): catch up achievements on startup and award season podium hourly`.
   Vérification : `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 169 tests, 0 échec, 0 erreur, 0 ignoré.
+- **Tâche 8** : faite. Commit `feat(kicker): expose player achievements endpoint`. Vérification : `./mvnw -B test`
+  (Docker démarré) → `BUILD SUCCESS`, 176 tests, 0 échec, 0 erreur, 0 ignoré ; endpoint testé sans jeton, filtres
+  de sécurité actifs (`200`, `404`, `400` générique) et de bout en bout sur PostgreSQL avec la règle de test.
 
 ## Décisions
 
@@ -51,6 +54,13 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   `DevBootstrapRunner` réévaluent tous deux les succès au démarrage : travail en double, sérialisé par le verrou, sans
   effet sur le résultat (l'évaluation est idempotente). `achievements.md` pointe déjà vers
   `process/add-an-achievement.md`, créé à la tâche 8.
+- **Tâche 8** : `should_evaluate_store_and_return_rule_added_only_in_test` relit la réponse en
+  `KickerAchievementResponseDTO` (Jackson) et compare des `Instant`, plutôt que des chaînes : `created_at` a une
+  précision à la microseconde, dont l'écriture ISO varie. Le test du service construit le catalogue dans le désordre
+  (`ELO_PEAK` avant `MATCHES_PLAYED`) pour prouver l'ordre de la réponse. `add-an-achievement.md` couvre aussi la
+  modification et le retrait d'un succès (rattrapage, kicker-app). La ligne P2 des erreurs de Spring MVC dans
+  `tech-debt.md` précise qu'il faudra fondre le handler ciblé dans `ResponseEntityExceptionHandler`, faute de quoi
+  Spring refuserait de démarrer (handlers ambigus).
 
 ## Raccourcis
 
