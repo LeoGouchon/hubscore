@@ -1,6 +1,6 @@
 # Journal d'exécution : Succès
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
@@ -66,7 +66,31 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 
 Chaque commentaire `shortcut:` laissé dans le code :
 
+- Aucun.
+
 ## Bilan
 
-À remplir quand toutes les tâches sont faites : ce qui a été construit en trois lignes, et ce que la vérification doit
-regarder en priorité.
+**Construit** (8 tâches, 8 commits, 176 tests verts dont les tests PostgreSQL) :
+
+- 7 succès sous forme de règles du code, dans un catalogue ordonné et vérifié au démarrage. Leurs niveaux datés et
+  leur valeur actuelle sont en base (`V21`), alignés sur l'historique par `KickerAchievementEvaluationService`.
+- Toute écriture de match passe par la façade :
+    - une création évalue les joueurs du match après le commit ;
+    - une suppression ou un recalcul réévalue tous les joueurs dans sa transaction ;
+    - le démarrage fait un rattrapage, et une passe horaire attribue les podiums.
+- Nouvel endpoint public `GET /api/v1/kicker/players/{playerId}/achievements`. Il ajoute deux réponses d'erreur :
+  `PlayerNotFoundException` → `404`, et un paramètre mal typé → `400` avec un message générique.
+
+**À regarder en priorité à la vérification** :
+
+1. **Création par code d'accès, en conditions réelles** (`make dev`, `curl`) : vérifier que les succès sont évalués
+   après le commit de la transaction englobante de `createMatchWithCode`. Aucun test automatique ne couvre ce chemin
+   de bout en bout.
+2. **Podiums** : les comparer au classement de saison affiché, sur les données de dev. La frontière de trimestre est
+   en UTC (écart de fuseau accepté).
+3. **Durées**, sur le volume de la base de dev : celle du rattrapage au démarrage et celle d'une correction
+   (suppression, recalcul). Le verrou fait attendre les créations de match pendant ce temps.
+4. **Format de `unlockedAt`** dans la vraie réponse : ISO 8601 UTC, à la microseconde (le brief montre des secondes
+   rondes). À comparer à ce qu'attend kicker-app.
+5. **Profil `dev`** : le rattrapage et `DevBootstrapRunner` évaluent tous les deux au démarrage. Sans effet sur le
+   résultat, à confirmer dans les logs.
