@@ -10,10 +10,17 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 1** : faite. Commit `feat(kicker): add player achievements tables and entity`. Vérification :
   `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 97 tests, 0 échec, 0 erreur, 0 ignoré ; test du repository
   relancé avec `-Dspring.jpa.hibernate.ddl-auto=validate` : vert.
+- **Tâche 2** : faite. Commit `feat(kicker): add season bounds and achievement history queries`. Vérification :
+  `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 109 tests, 0 échec, 0 erreur, 0 ignoré.
 
 ## Décisions
 
 Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
+
+- **Tâche 2** : `findSeasonPodiums` départage deux matchs à la même date par l'identifiant du match (`ORDER BY
+  created_at DESC, match_id DESC`) pour choisir l'ELO de fin de saison ; sans ça, le podium pourrait changer d'une
+  évaluation à l'autre et casser l'idempotence. Le classement affiché, lui, ne départage pas ce cas : un écart n'est
+  possible qu'avec deux matchs d'un même joueur enregistrés à la même microseconde.
 
 ## Raccourcis
 
