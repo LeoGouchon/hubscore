@@ -70,8 +70,8 @@ Quand une interface a plusieurs implémentations (ELO global et ELO saisonnier p
   pas des services : `AchievementCatalog` les injecte en `List<AchievementRule>`, les trie et vérifie leurs codes et
   leurs seuils au démarrage. Ajouter une règle ne modifie aucune autre classe.
 
-**État** : ⚠️ la façade `KickerEloRecalculationService` sert au recalcul complet et à la suppression d'un match, mais
-`KickerMatchServiceDefault.createMatch` appelle encore les deux qualifiers et le rafraîchissement.
+**État** : ✅ la façade `KickerEloRecalculationService` sert à la création, à la suppression et au recalcul ; elle
+appelle les variantes d'ELO dans l'ordre de leur `@Order` et enchaîne aussi l'évaluation des succès.
 
 ## Fichiers satellites
 

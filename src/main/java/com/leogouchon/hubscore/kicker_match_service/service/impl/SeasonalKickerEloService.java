@@ -15,6 +15,7 @@ import com.leogouchon.hubscore.player_service.service.PlayerService;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,7 @@ import java.util.stream.Stream;
 
 @Service
 @Qualifier("seasonalEloService")
+@Order(2)
 public class SeasonalKickerEloService implements KickerEloService {
     private final PlayerKickerInformationsRepository playerKickerInformationsRepository;
     private final EloCalculatorService eloCalculator;

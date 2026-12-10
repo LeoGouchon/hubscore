@@ -60,8 +60,9 @@ Exemple : `POST /api/v1/kicker/matches`.
    synchronise l'utilisateur (`IdentityUserSynchronizer`) et lui donne l'autorité `ROLE_<rôle>`.
 2. **Controller** (`KickerMatchController.createMatch`) : désérialise et valide `KickerMatchRequestDTO`.
 3. **Service** (`KickerMatchServiceDefault.createMatch`, transactionnel) : charge les joueurs, vérifie 1 contre 1 ou
-   2 contre 2 et des joueurs distincts, enregistre le match, calcule l'ELO global puis saisonnier, et programme le
-   rafraîchissement de la vue matérialisée après le commit.
+   2 contre 2 et des joueurs distincts, enregistre le match, puis passe la main à la façade
+   `KickerEloRecalculationService.handleMatchCreated` : ELO global puis saisonnier dans la transaction ; après le
+   commit, évaluation des succès des joueurs du match, puis rafraîchissement de la vue matérialisée.
 4. **Réponse** : le controller relit le match en `KickerMatchResponseDTO` (ELO avant match, gains, chances de
    victoire) et renvoie `201` avec l'en-tête `Location`.
 

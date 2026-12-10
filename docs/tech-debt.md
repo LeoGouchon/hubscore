@@ -36,7 +36,6 @@ nettoyage.
 | --- | --- | --- |
 | Entités JPA exposées dans l'API | `PlayerControllerV1` (liste, détail, `unlinked`), `MeResponseDTO`, `UserResponseDTO`, `UserController` | DTO `record` de réponse |
 | `@Setter` de classe sur toutes les entités (modèle anémique : `setStatus(ACTIVE)` contourne `revoke()`, `setPlayer2A(null)` casse 1 contre 1 / 2 contre 2) | `*/entity/` | Méthodes d'intention, setters retirés au fil des PR |
-| La création d'un match appelle encore l'ELO global et saisonnier un par un (et le rafraîchissement de la vue) ; le recalcul et la suppression passent déjà par la façade | `KickerMatchServiceDefault.createMatch` | Passer par la façade `KickerEloRecalculationService` |
 | La création d'un match écrit `player_kicker_informations` par le repository de `player_service` | `GlobalKickerEloService.calculateElo`, `SeasonalKickerEloService.calculateElo` | Passer par `PlayerService` |
 | `@Validated` sur les controllers : validation par proxy, `ConstraintViolationException` sortie en `400` brut, sans `errors` | `KickerMatchController`, `KickerStatsController`, `PlayerControllerV1`, `UserController` | Retirer ; traduire `HandlerMethodValidationException` |
 | Erreurs de Spring MVC (JSON illisible, paramètre manquant ou mal typé, `405`) sous trois formats ; `EntityNotFoundException` et `ResponseStatusException` au lieu d'exceptions nommées | `GlobalExceptionHandler`, services et controllers | Étendre `ResponseEntityExceptionHandler` ([ADR 0006](decisions/0006-format-des-erreurs.md)) |
@@ -62,6 +61,7 @@ nettoyage.
 | Sujet | Où | Action |
 | --- | --- | --- |
 | **Nommage non standard Java, conservé volontairement** ([ADR 0004](decisions/0004-organisation-par-domaine.md)) : packages en snake_case (`kicker_match_service`, `controller_params`), entités au pluriel (`Players`, `KickerMatches`) | tout `src/` | Ne rien faire sans nouvel ADR ; si renommage, PR dédiée |
+| Noms devenus trompeurs : préfixe `Kicker` inutile depuis le retrait du squash (classes et tables, succès compris) ; `KickerEloRecalculationService` gère aussi la création d'un match et les succès, pas seulement le recalcul de l'ELO | `kicker_match_service/`, tables `kicker_*` | Renommage global dans une PR dédiée, avec un ADR ([ADR 0004](decisions/0004-organisation-par-domaine.md)) |
 | Restes du squash : flags `isSquash`, paramètre `sport=squash`, fichier `MatchesControllerTests.java~` suivi par Git | `Teams`, `TeamResponseDTO`, `PlayerSpecifications`, `src/test/java/com/leogouchon/squashapp/` | Supprimer (avec migration pour `is_squash`) |
 | Action non CRUD en `PATCH` | `KickerMatchAccessCodeController` (`/{id}/revoke`) | `POST`, en coordination avec kicker-app |
 | Nommage des tests : `KickerMatchSpecificationsTest`, classe `EloCalculatorDefaultTest` dans `EloCalculatorDefaultTests.java` | `src/test/` | `<Classe>Tests` |

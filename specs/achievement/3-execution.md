@@ -19,6 +19,10 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 5** : faite. Commit `feat(kicker): evaluate player achievements from match history`. Vérification :
   `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 150 tests, 0 échec, 0 erreur, 0 ignoré ; contre-épreuve :
   sans le `clear()` de `applyEvaluation`, les 3 tests de retrait et de réalignement échouent.
+- **Tâche 6** : faite. Commit `feat(kicker): route match writes and achievement evaluation through the elo facade`.
+  Vérification : `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 163 tests, 0 échec, 0 erreur, 0 ignoré ; tests
+  existants de création et d'ELO verts (`KickerMatchServiceDefaultEloRecalculationTests`) ; ELO à la création égal à
+  celui du recalcul complet.
 
 ## Décisions
 
@@ -35,6 +39,11 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   rend observable « aucune écriture » au second passage. `should_realign_levels_when_thresholds_change` passe les
   deux changements de seuils dans un seul catalogue de test (`MATCHES_PLAYED` à 20 et 50) : le joueur à 60 matchs voit
   ses niveaux 1 et 2 redatés, celui à 12 matchs perd son niveau 1.
+- **Tâche 6** : les `@Qualifier` de `GlobalKickerEloService` et `SeasonalKickerEloService` restent, bien que plus
+  aucun appelant ne les utilise : la convention « Plusieurs implémentations » les demande. Le test du parcours par
+  code d'accès reste unitaire (`handleMatchCreated` appelé, code marqué utilisé) ; l'évaluation après le commit
+  englobant de `createMatchWithCode` se vérifie par `curl` en conditions réelles (point de vigilance 1). La doc
+  `elo-and-stats.md` pointe déjà vers `achievements.md`, créé à la tâche 7.
 
 ## Raccourcis
 
