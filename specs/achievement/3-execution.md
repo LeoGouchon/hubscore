@@ -1,6 +1,6 @@
 # Journal d'exécution : Succès
 
-- **Statut** : à valider (cycle des statuts : `specs/README.md`)
+- **Statut** : terminé (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
@@ -55,8 +55,8 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   effet sur le résultat (l'évaluation est idempotente). `achievements.md` pointe déjà vers
   `process/add-an-achievement.md`, créé à la tâche 8.
 - **Tâche 8** : `should_evaluate_store_and_return_rule_added_only_in_test` relit la réponse en
-  `KickerAchievementResponseDTO` (Jackson) et compare des `Instant`, plutôt que des chaînes : `created_at` a une
-  précision à la microseconde, dont l'écriture ISO varie. Le test du service construit le catalogue dans le désordre
+  `KickerAchievementResponseDTO` (Jackson) et compare des `Instant`, plutôt que des chaînes : la comparaison ne dépend
+  pas du nombre de décimales écrites. Le test du service construit le catalogue dans le désordre
   (`ELO_PEAK` avant `MATCHES_PLAYED`) pour prouver l'ordre de la réponse. `add-an-achievement.md` couvre aussi la
   modification et le retrait d'un succès (rattrapage, kicker-app). La ligne P2 des erreurs de Spring MVC dans
   `tech-debt.md` précise qu'il faudra fondre le handler ciblé dans `ResponseEntityExceptionHandler`, faute de quoi
@@ -90,7 +90,12 @@ Chaque commentaire `shortcut:` laissé dans le code :
    en UTC (écart de fuseau accepté).
 3. **Durées**, sur le volume de la base de dev : celle du rattrapage au démarrage et celle d'une correction
    (suppression, recalcul). Le verrou fait attendre les créations de match pendant ce temps.
-4. **Format de `unlockedAt`** dans la vraie réponse : ISO 8601 UTC, à la microseconde (le brief montre des secondes
-   rondes). À comparer à ce qu'attend kicker-app.
+4. **Dates de `unlockedAt`** : le format suit la convention (`Instant`, ISO 8601 UTC en `Z`, testé). Deux écarts
+   viennent de la source :
+    - la date d'un match vient de `kicker_matches.created_at`, un `TIMESTAMP` sans fuseau, lu dans le fuseau de la
+      JVM (dette P2 existante) : l'instant n'est juste que si la JVM avait le même fuseau à l'écriture ;
+    - la date d'un podium est à minuit UTC, pas à minuit `Europe/Paris` (écart accepté dans le brief, dette P1).
+
+   Les décimales suivent `created_at` : millisecondes en production, microsecondes dans le seed de dev.
 5. **Profil `dev`** : le rattrapage et `DevBootstrapRunner` évaluent tous les deux au démarrage. Sans effet sur le
    résultat, à confirmer dans les logs.
