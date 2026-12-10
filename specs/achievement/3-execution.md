@@ -16,6 +16,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 125 tests, 0 échec, 0 erreur, 0 ignoré.
 - **Tâche 4** : faite. Commit `feat(kicker): add elo peak and season podium achievement rules`. Vérification :
   `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 136 tests, 0 échec, 0 erreur, 0 ignoré.
+- **Tâche 5** : faite. Commit `feat(kicker): evaluate player achievements from match history`. Vérification :
+  `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 150 tests, 0 échec, 0 erreur, 0 ignoré ; contre-épreuve :
+  sans le `clear()` de `applyEvaluation`, les 3 tests de retrait et de réalignement échouent.
 
 ## Décisions
 
@@ -28,6 +31,10 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 3** : `TestPlayedMatches` reçoit aussi `historyRow(...)`, une ligne `PlayerMatchHistoryProjection` en
   mémoire, utile à `PlayedMatchTests` puis aux tests Mockito du service d'évaluation (tâche 5) ; un test de plus que
   le plan, `WinsAchievementRuleTests.should_return_zero_when_every_match_is_lost`.
+- **Tâche 5** : `saveAll` et `deleteAll` ne sont appelés que s'il y a un agrégat à créer ou à supprimer : c'est ce qui
+  rend observable « aucune écriture » au second passage. `should_realign_levels_when_thresholds_change` passe les
+  deux changements de seuils dans un seul catalogue de test (`MATCHES_PLAYED` à 20 et 50) : le joueur à 60 matchs voit
+  ses niveaux 1 et 2 redatés, celui à 12 matchs perd son niveau 1.
 
 ## Raccourcis
 
