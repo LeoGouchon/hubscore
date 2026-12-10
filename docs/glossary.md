@@ -113,7 +113,8 @@ La part de matchs gagnés parmi les matchs joués.
 _À éviter_ : ratio (libellé actuel de certaines colonnes de kicker-app), pourcentage victoire.
 
 **Podium de saison** (`SEASON_CHAMPION`, `SEASON_RUNNER_UP`, `SEASON_THIRD`) :
-Les joueurs classés 1er (**champion de saison**), 2e (**vice-champion**) et 3e au classement d'une saison terminée.
+Les joueurs classés 1er (**champion de saison**), 2e (**vice-champion**) et 3e (**troisième de saison**) au
+classement d'une saison terminée.
 Des joueurs ex æquo partagent la même place.
 
 **Sommet d'ELO** (`ELO_PEAK`) :
@@ -125,11 +126,11 @@ _À éviter_ : ELO max, record.
 **Succès** (`Achievement`) :
 Un objectif chiffré qu'un joueur atteint par ses matchs, par exemple gagner des matchs ou finir sur le podium d'une
 saison. Les seuils sont des nombres fixes, jamais des pourcentages ; un succès est attribué automatiquement. Jouer ne
-fait jamais perdre un succès obtenu ; seule une correction de l'historique (match supprimé) le retire, s'il n'a
-finalement jamais été mérité.
+fait jamais perdre un succès obtenu ; il n'est retiré que s'il n'est plus mérité, après une correction de l'historique
+(match supprimé, recalcul de l'ELO) ou un changement du catalogue au déploiement (seuil relevé, succès retiré).
 _À éviter_ : achievement (hors du code), trophée, badge.
 
 **Niveau de succès** (`level`) :
-Un palier d'un succès, défini par un seuil fixe (par exemple 10, puis 50 victoires). Le niveau de succès d'un joueur
-est le plus haut palier qu'il a atteint.
+Un niveau de succès correspond à un seuil fixe d'un succès (par exemple 10, puis 25 victoires). Le niveau de succès
+d'un joueur est le plus haut niveau dont il a atteint le seuil, 0 s'il n'en a atteint aucun.
 _À éviter_ : niveau (seul), réservé à un futur niveau de compte ; palier ; rang (c'est le classement).

@@ -33,11 +33,16 @@ Nous retenons l'**option 3** :
   calculée sur l'historique des matchs. Ajouter, retirer ou changer un succès demande un déploiement ;
 - un niveau obtenu est enregistré en base avec sa date d'obtention : le moment de l'historique où le seuil a été
   franchi (le match concerné, ou la fin de la saison pour un podium) ;
+- avec les niveaux, la **valeur actuelle** du joueur pour chaque succès (37 victoires, 4 titres de champion) est
+  enregistrée et mise à jour à chaque évaluation : la lecture d'une fiche ne recalcule rien, et le nombre de niveaux
+  ne suffirait pas à la retrouver (4 titres donnent le niveau 3) ;
 - un succès exprime « la condition a été remplie à un moment de l'historique » : jouer ne le retire jamais (une
   série finie, un ELO qui redescend gardent leur succès) ;
-- l'évaluation ne porte que sur les joueurs concernés : après un match, ses joueurs ; à la fin d'une saison, ses
-  joueurs classés ; après une correction de l'historique, les joueurs dont l'historique a changé, dont les niveaux
-  sont réévalués (retirés s'ils ne sont plus mérités, dates recalculées) ;
+- l'évaluation après un match ne porte que sur ses joueurs, et à la fin d'une saison sur ses joueurs classés ;
+- après une correction de l'historique (suppression d'un match, recalcul de l'ELO), **tous les joueurs** sont
+  réévalués comme au rattrapage, dans la même transaction que la correction : l'ELO se propage d'un match à l'autre,
+  donc un joueur absent du match supprimé peut perdre un niveau (dates recalculées, niveaux retirés s'ils ne sont
+  plus mérités) ;
 - un rattrapage complet, idempotent, aligne la base sur le catalogue au déploiement (historique existant, seuil
   modifié, nouveau succès).
 
@@ -48,4 +53,5 @@ Nous retenons l'**option 3** :
 - **Négatives / coûts** : changer un seuil demande un déploiement ; chaque écriture qui modifie l'historique doit
   déclencher la réévaluation, sinon la base diverge jusqu'au prochain rattrapage.
 - **Suivi** : documenter la mécanique dans `docs/architecture/` une fois implémentée ; tout nouveau chemin
-  d'écriture de match doit déclencher l'évaluation des succès.
+  d'écriture de match doit déclencher l'évaluation des succès, ce que garantit le passage de toute écriture de match
+  par la façade du recalcul de l'ELO.
