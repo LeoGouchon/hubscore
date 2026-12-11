@@ -1,9 +1,11 @@
 # Plan : Succès
 
-- **Statut** : brouillon (cycle des statuts : `specs/README.md`)
-- **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : tâches à ajouter.
+- **Statut** : validé (cycle des statuts : `specs/README.md`)
+- **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : tâche 9 ajoutée. Les
+  tâches 1 à 8, faites, restent écrites avec les anciens codes `SEASON_RUNNER_UP` et `SEASON_THIRD`, que la tâche 9
+  remplace.
 - **Brief** : [1-brief.md](1-brief.md)
-- **Exécution** : dans la conversation (8 tâches)
+- **Exécution** : dans la conversation (9 tâches, mais seule la tâche 9 de la révision reste à faire)
 
 **Objectif** : attribuer automatiquement aux joueurs des succès à niveaux (7 premiers succès), enregistrer leurs niveaux
 datés et leur valeur actuelle, et les exposer par `GET /api/v1/kicker/players/{playerId}/achievements`.
@@ -18,14 +20,20 @@ rattrapage tourne au démarrage et un passage horaire attribue le podium de la d
 `lockForEloRecalculation`, `PlayerService.getPlayer`, le modèle Testcontainers de `KickerMatchRepositoryTests` et
 `KickerMatchServiceDefaultEloRecalculationTests`.
 
+**Révision du 2026-12-11** : les règles de saison comptent les saisons terminées à une place **ou mieux** au lieu
+d'une place exacte, chacune avec ses seuils. Seules les règles de saison, leurs tests et la doc du catalogue changent :
+ni migration (le code est un texte libre), ni changement de l'évaluation, du passage horaire ou de l'endpoint. Les
+lignes des anciens codes disparaissent au premier rattrapage, par l'alignement sur le catalogue qui existe déjà.
+
 ## Contraintes globales
 
 - Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/` (tests : `src/test/java/com/leogouchon/hubscore/`).
   Tout le code des succès vit dans le domaine `kicker_match_service`, sauf `PlayerNotFoundException` (`player_service`).
 - **Catalogue** (code exact, `@Order`, seuils) : `MATCHES_PLAYED` (10) 10, 50, 100, 250, 500, 1000, 1500, 2000, 5000 ;
   `WINS` (20) 10, 25, 50, 100, 250, 500, 1000 ; `DISTINCT_PARTNERS` (30) 3, 5, 10, 15, 20, 30 ; `ELO_PEAK` (40) 1550,
-  1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500 ; `SEASON_CHAMPION` (50), `SEASON_RUNNER_UP` (60),
-  `SEASON_THIRD` (70) 1, 2, 3, 5, 8.
+  1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500 ; `SEASON_CHAMPION` (50, place 1) 1, 2, 3, 5, 8 ;
+  `SEASON_TOP_TWO` (60, place 2 ou mieux) 1, 3, 5, 8, 12 ; `SEASON_TOP_THREE` (70, place 3 ou mieux) 1, 3, 5, 10, 15
+  (révision du 2026-12-11 ; les tâches 1 à 8 ont livré `SEASON_RUNNER_UP` et `SEASON_THIRD` à 1, 2, 3, 5, 8).
 - **Contrat JSON** du brief : `[{ code, level, currentValue, levels: [{ level, threshold, unlockedAt }] }]` ;
   `unlockedAt` `Instant` ISO 8601 UTC ou `null` (présent dans le JSON) ; `level` = 0 sans niveau ; `currentValue`
   `null` pour `ELO_PEAK` avant le 10e match.
@@ -85,6 +93,20 @@ rattrapage tourne au démarrage et un passage horaire attribue le podium de la d
   tests d'échec de l'évaluation.
 - Pas de fichier de convention « tâches planifiées » pour une seule tâche : elle est décrite dans
   `docs/architecture/achievements.md`.
+- **Révision du 2026-12-11** :
+    - `SeasonPodiumAchievementRule` garde son nom (elle lit les `PodiumFinish`, les places 1 à 3 du podium) et
+      compte les saisons terminées à la place `maxPlace` **ou mieux** ; les seuils passent dans son constructeur, car
+      les trois règles n'ont plus les mêmes ;
+    - les deux classes sont renommées par `git mv` (`SeasonTopTwoAchievementRule`, `SeasonTopThreeAchievementRule`)
+      et gardent leur `@Order` (60 et 70) : l'ordre du catalogue ne change pas ;
+    - rien à changer dans `KickerAchievementEvaluationServiceDefault` : le passage horaire évalue déjà les joueurs des
+      places 1 à 3, c'est-à-dire tout le top 3, et `evaluateAllPlayers` supprime déjà l'agrégat d'un code absent du
+      catalogue ;
+    - le test PostgreSQL du code retiré insère les vrais anciens codes (`SEASON_RUNNER_UP`, `SEASON_THIRD`, avec un
+      niveau) au lieu de `REMOVED_ACHIEVEMENT` : il prouve directement le critère « plus aucune trace des anciens
+      codes » ;
+    - les ex æquo se prouvent de bout en bout sur PostgreSQL (requête de podium et règles ensemble) : pour une règle,
+      une place partagée n'est qu'un numéro de place, déjà couvert par les tests de règle.
 
 ## Points de vigilance
 
@@ -99,6 +121,21 @@ rattrapage tourne au démarrage et un passage horaire attribue le podium de la d
    attribuée, datée de sa fin (tâche 5 : `should_award_podium_of_season_ending_at_current_instant`).
 5. **Joueur à 9 matchs** qui consulte sa fiche : `ELO_PEAK.currentValue` à `null`, les autres valeurs à leur compte
    (tâches 4, 6 et 8).
+
+Révision du 2026-12-11 :
+
+1. **Base qui contient déjà les anciens codes** : celle de `make dev` (projet Docker `hubscore-feat-achievement`, 28
+   lignes `SEASON_RUNNER_UP` et 28 `SEASON_THIRD` relevées le 2026-12-11) → elles disparaissent au redémarrage de
+   l'API, par le rattrapage (tâche 9 : test PostgreSQL avec les anciens codes). **Ne pas lancer `make rebuild`** avant
+   que la vérification ait constaté ce retrait sur cette base.
+2. **Champion d'une saison** → la même saison avance `SEASON_CHAMPION`, `SEASON_TOP_TWO` et `SEASON_TOP_THREE`,
+   chacun daté de la fin de saison, y compris par le passage horaire (tâche 9 :
+   `should_count_first_place_for_every_season_achievement` et `should_award_last_finished_season_podium`).
+3. **Ex æquo 1, 2, 2, 4** → les deux 2es avancent le top 2 et le top 3, le 4e rien ; **1, 1, 3** → les deux
+   champions avancent les trois succès, le 3e le top 3 seul (tâche 9 :
+   `should_count_tied_places_for_top_two_and_top_three`).
+4. **Seuils relevés** : une valeur de 2 ne donne que le niveau 1 du top 2 et du top 3 ; une valeur de 3 donne le
+   niveau 2 (tâche 9 : `should_count_seasons_at_place_or_better_with_raised_thresholds`).
 
 ## Carte des fichiers
 
@@ -126,6 +163,19 @@ rattrapage tourne au démarrage et un passage horaire attribue le podium de la d
 | `testutil/TestKickerMatchRows.java`, `TestPlayedMatches.java`, `SwitchableTestAchievementRule.java` | créer | données SQL, historiques, règle de test |
 | `docs/architecture/achievements.md`, `docs/process/add-an-achievement.md` | créer | mécanique ; recette d'ajout d'un succès |
 | `docs/architecture/{README,api,overview,persistence,elo-and-stats}.md`, `docs/conventions/{api-design,persistence,project-structure}.md`, `docs/process/README.md`, `docs/tech-debt.md` | modifier | doc à jour |
+
+Révision du 2026-12-11 (tâche 9 ; chemins de `service/achievement/` dans `kicker_match_service/service/achievement/`) :
+
+| Fichier | Action | Responsabilité |
+| ------- | ------ | -------------- |
+| `service/achievement/SeasonPodiumAchievementRule.java` | modifier | saisons terminées à une place ou mieux, seuils par règle |
+| `service/achievement/SeasonChampionAchievementRule.java` | modifier | champion : place 1, seuils 1, 2, 3, 5, 8 |
+| `service/achievement/SeasonRunnerUpAchievementRule.java` → `SeasonTopTwoAchievementRule.java` | renommer | top 2 : place 2 ou mieux, seuils 1, 3, 5, 8, 12 |
+| `service/achievement/SeasonThirdAchievementRule.java` → `SeasonTopThreeAchievementRule.java` | renommer | top 3 : place 3 ou mieux, seuils 1, 3, 5, 10, 15 |
+| `SeasonPodiumAchievementRuleTests.java`, `AchievementCatalogTests.java` (tests de `service/achievement/`) | modifier | règles de saison, ordre du catalogue |
+| `kicker_match_service/service/KickerAchievementEvaluationServiceDefaultCatchUpTests.java` | modifier | podium de fin de saison, ex æquo, sur PostgreSQL |
+| `kicker_match_service/service/KickerMatchServiceDefaultAchievementTests.java` | modifier | catalogue de l'endpoint, retrait des anciens codes |
+| `docs/architecture/achievements.md` | modifier | tableau du catalogue, fin de saison |
 
 ---
 
@@ -621,3 +671,80 @@ rattrapage tourne au démarrage et un passage horaire attribue le podium de la d
       lever `PlayerNotFoundException`, qui existe désormais.
 - [ ] **Étape 9** : vérifier : `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`.
 - [ ] **Étape 10** : commit `feat(kicker): expose player achievements endpoint`.
+
+---
+
+## Révision du 2026-12-11
+
+### Tâche 9 : Top 2 et top 3 de saison
+
+**Fichiers** (chemins de la carte de la révision) :
+
+- Renommer (`git mv`) : `SeasonRunnerUpAchievementRule.java` → `SeasonTopTwoAchievementRule.java`,
+  `SeasonThirdAchievementRule.java` → `SeasonTopThreeAchievementRule.java`
+- Modifier : `SeasonPodiumAchievementRule.java`, `SeasonChampionAchievementRule.java`,
+  `docs/architecture/achievements.md`
+- Tester : `SeasonPodiumAchievementRuleTests.java`, `AchievementCatalogTests.java`,
+  `KickerAchievementEvaluationServiceDefaultCatchUpTests.java`, `KickerMatchServiceDefaultAchievementTests.java`
+
+**Interfaces** :
+
+- Utilise : `PodiumFinish`, `PlayerHistory`, `AchievementProgress` (tâche 3), `TestKickerMatchRows` (tâche 2).
+- Fournit : `protected SeasonPodiumAchievementRule(String code, int maxPlace, List<Integer> thresholds)` ;
+  `SeasonTopTwoAchievementRule` et `SeasonTopThreeAchievementRule` (`@Component`, constructeur sans argument).
+
+- [ ] **Étape 1** : `SeasonPodiumAchievementRule` : la constante `THRESHOLDS` disparaît, `thresholds()` renvoie ceux
+  du constructeur ; `measure` garde son déroulé (un pas par saison comptée, dans l'ordre des dates, valeur = nombre de
+  saisons) mais compte les `PodiumFinish` dont `place() <= maxPlace`. Javadoc : « Finished seasons ended at
+  {@code maxPlace} or better in the season ranking. Each one is dated from the end of its season. »
+- [ ] **Étape 2** : les trois règles (code, `maxPlace`, seuils, `@Order`, Javadoc) :
+    - `SeasonChampionAchievementRule` : `"SEASON_CHAMPION"`, 1, `List.of(1, 2, 3, 5, 8)`, `@Order(50)`, Javadoc
+      inchangée ;
+    - `SeasonTopTwoAchievementRule` : `"SEASON_TOP_TWO"`, 2, `List.of(1, 3, 5, 8, 12)`, `@Order(60)`, « Finished
+      seasons ended in 2nd place or better. » ;
+    - `SeasonTopThreeAchievementRule` : `"SEASON_TOP_THREE"`, 3, `List.of(1, 3, 5, 10, 15)`, `@Order(70)`, « Finished
+      seasons ended in 3rd place or better. ».
+- [ ] **Étape 3** : tests `SeasonPodiumAchievementRuleTests` (champs `topTwo` et `topThree`) : les trois tests du
+  champion et `should_return_zero_when_no_podium` restent ; `should_count_each_place_only_for_its_achievement` est
+  remplacé par :
+    - `should_count_first_place_for_every_season_achievement` : une 1re place → champion, top 2 et top 3 à la valeur
+      1, chacun `{1: FIRST_SEASON.end()}` ;
+    - `should_count_second_place_for_top_two_and_top_three` : une 2e place → champion 0 sans niveau ; top 2 et top 3
+      à 1, `{1: FIRST_SEASON.end()}` ;
+    - `should_count_third_place_only_for_top_three` : une 3e place → champion et top 2 à 0 sans niveau ; top 3 à 1 ;
+    - `should_count_seasons_at_place_or_better_with_raised_thresholds` : places 1, 2 et 3 sur trois saisons qui se
+      suivent → champion 1 ; top 2 valeur 2, `{1: fin de la 1re saison}` seul ; top 3 valeur 3, `{1: fin de la 1re,
+      2: fin de la 3e}` ;
+    - `should_use_thresholds_of_the_brief` : champion `[1, 2, 3, 5, 8]`, top 2 `[1, 3, 5, 8, 12]`, top 3
+      `[1, 3, 5, 10, 15]`.
+- [ ] **Étape 4** : `AchievementCatalogTests.should_list_catalogue_in_order` : les deux nouvelles classes dans la
+  liste mélangée ; codes attendus `…, "SEASON_CHAMPION", "SEASON_TOP_TWO", "SEASON_TOP_THREE"`.
+- [ ] **Étape 5** : tests PostgreSQL de `KickerAchievementEvaluationServiceDefaultCatchUpTests` (joueur D ajouté au
+  `setUp`, constante `LAST_MATCH_OF_Q4_2025` = `2025-12-20T12:00`) :
+    - `should_award_last_finished_season_podium` : A (champion du T1 2026) → `SEASON_CHAMPION`, `SEASON_TOP_TWO` et
+      `SEASON_TOP_THREE` à `{1: Q1_2026.end()}` ; B (2e) → `SEASON_CHAMPION` à 0 sans niveau, `SEASON_TOP_TWO` et
+      `SEASON_TOP_THREE` à `{1: Q1_2026.end()}` ; C toujours sans agrégat ; second passage sans changement ;
+    - `should_count_tied_places_for_top_two_and_top_three` : 10 matchs par joueur et par saison
+      (`insertRankedMatches`), T4 2025 : A 1600, B 1550, C 1550, D 1500 (places 1, 2, 2, 4) ; T1 2026 : A 1600,
+      B 1600, C 1550, D 1500 (places 1, 1, 3, 4) ; `evaluateAllPlayers()` → valeurs (champion, top 2, top 3) :
+      A (2, 2, 2), B (1, 2, 2), C (0, 1, 2), D (0, 0, 0) ; A, B et C : top 2 et top 3 à
+      `{1: new KickerSeason(2025, 4).end()}` (valeur 2 sous le seuil 3) ; D : aucun niveau.
+- [ ] **Étape 6** : `KickerMatchServiceDefaultAchievementTests` :
+    - `CATALOGUE` : `SEASON_TOP_TWO` et `SEASON_TOP_THREE` à la place des anciens codes (l'endpoint renvoie toujours
+      8 entrées avec la règle de test) ;
+    - `should_remove_unknown_code_when_elo_is_recalculated` devient
+      `should_remove_former_season_codes_when_elo_is_recalculated` : agrégats `SEASON_RUNNER_UP` et `SEASON_THIRD` de
+      A insérés en SQL, chacun avec un niveau 1 daté → après `recalculateElo()`, `containsOnlyKeys(CATALOGUE)` et
+      aucune ligne de `kicker_player_achievement_levels` pour ces deux agrégats.
+- [ ] **Étape 7** : `docs/architecture/achievements.md` :
+    - tableau du catalogue : `SEASON_TOP_TWO` (60, « saisons terminées à la 2e place ou mieux », 1, 3, 5, 8, 12) et
+      `SEASON_TOP_THREE` (70, « saisons terminées à la 3e place ou mieux », 1, 3, 5, 10, 15) à la place des deux
+      anciennes lignes ;
+    - « Fin de saison », une puce : une saison fait avancer chaque succès de saison dont elle atteint la place (un
+      champion avance les trois, un 2e le top 2 et le top 3, un 3e le top 3) ; des ex æquo partagent la place.
+- [ ] **Étape 8** : vérifier :
+    - `grep -rn "SEASON_RUNNER_UP\|SEASON_THIRD\|RunnerUp\|SeasonThird" src docs` → seulement le test
+      `should_remove_former_season_codes_when_elo_is_recalculated` ;
+    - `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 0 échec, 0 erreur, 0 ignoré ;
+    - ne pas toucher à la base de `make dev` (point de vigilance 1 de la révision).
+- [ ] **Étape 9** : commit `feat(kicker): turn runner-up and third into season top two and top three`.
