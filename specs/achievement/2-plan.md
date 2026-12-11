@@ -1,6 +1,7 @@
 # Plan : Succès
 
-- **Statut** : validé (cycle des statuts : `specs/README.md`)
+- **Statut** : brouillon (cycle des statuts : `specs/README.md`)
+- **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : tâches à ajouter.
 - **Brief** : [1-brief.md](1-brief.md)
 - **Exécution** : dans la conversation (8 tâches)
 

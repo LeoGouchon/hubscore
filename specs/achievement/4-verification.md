@@ -1,6 +1,7 @@
 # Rapport de vérification : Succès
 
-- **Statut** : validé (cycle des statuts : `specs/README.md`)
+- **Statut** : bloqué (cycle des statuts : `specs/README.md`)
+- **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : vérification à refaire après l'implémentation.
 - **Brief** : [1-brief.md](1-brief.md) · **Plan** : [2-plan.md](2-plan.md) · **Journal** : [3-execution.md](3-execution.md)
 - **Commits vérifiés** : `origin/dev...93efcc1` (revue sur `4ab6e17`, puis la correction `93efcc1`)
 
