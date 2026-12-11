@@ -138,4 +138,5 @@ _À éviter_ : achievement (hors du code), trophée, badge.
 **Niveau de succès** (`level`) :
 Un niveau de succès correspond à un seuil fixe d'un succès (par exemple 10, puis 25 victoires). Le niveau de succès
 d'un joueur est le plus haut niveau dont il a atteint le seuil, 0 s'il n'en a atteint aucun.
-_À éviter_ : niveau (seul), réservé à un futur niveau de compte ; palier ; rang (c'est le classement).
+_À éviter_ : niveau (seul), réservé à un futur niveau de compte, sauf dans l'interface à l'intérieur de l'affichage
+d'un succès, où le contexte suffit (« Victoires, niveau 2 ») ; palier ; rang (c'est le classement).
