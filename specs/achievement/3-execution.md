@@ -1,7 +1,8 @@
 # Journal d'exécution : Succès
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
-- **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : tâches du plan révisé à faire.
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
+- **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : tâche 9 faite le
+  2026-12-11.
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
@@ -83,10 +84,14 @@ Chaque commentaire `shortcut:` laissé dans le code :
 
 ## Bilan
 
-**Construit** (8 tâches, 8 commits, 176 tests verts dont les tests PostgreSQL) :
+**Construit** (9 tâches, 9 commits, 181 tests verts dont les tests PostgreSQL) :
 
 - 7 succès sous forme de règles du code, dans un catalogue ordonné et vérifié au démarrage. Leurs niveaux datés et
   leur valeur actuelle sont en base (`V21`), alignés sur l'historique par `KickerAchievementEvaluationService`.
+- Révision (tâche 9) : les succès de saison comptent les saisons terminées à une place **ou mieux**. `SEASON_TOP_TWO`
+  (seuils 1, 3, 5, 8, 12) et `SEASON_TOP_THREE` (1, 3, 5, 10, 15) remplacent `SEASON_RUNNER_UP` et `SEASON_THIRD`.
+  Un champion avance donc les trois succès de saison. Ni migration, ni changement de l'évaluation, du passage horaire
+  ou de l'endpoint.
 - Toute écriture de match passe par la façade :
     - une création évalue les joueurs du match après le commit ;
     - une suppression ou un recalcul réévalue tous les joueurs dans sa transaction ;
@@ -94,7 +99,20 @@ Chaque commentaire `shortcut:` laissé dans le code :
 - Nouvel endpoint public `GET /api/v1/kicker/players/{playerId}/achievements`. Il ajoute deux réponses d'erreur :
   `PlayerNotFoundException` → `404`, et un paramètre mal typé → `400` avec un message générique.
 
-**À regarder en priorité à la vérification** :
+**À regarder en priorité à la nouvelle vérification** (révision) :
+
+1. **Retrait des anciens codes sur la base de `make dev` existante**, **sans `make rebuild`** : avant le redémarrage,
+   elle contient 28 lignes `SEASON_RUNNER_UP` et 28 `SEASON_THIRD`, relevées le 2026-12-11. Il faut redémarrer l'API
+   sur cette image reconstruite, puis vérifier par une requête en base qu'il n'en reste aucune, niveaux compris. Le
+   test PostgreSQL prouve ce retrait par le recalcul. Le rattrapage au démarrage appelle la même
+   `evaluateAllPlayers`.
+2. **Valeurs du top 2 et du top 3 sur le seed**, après `make rebuild` (donc après le point 1), comparées au brief :
+   top 2 → Hamilton 1, Zidane 2, Sarkozy 1, Rabiot 0 ; top 3 → Hamilton 2, Zidane 2, Rabiot 2, Sarkozy 1. Tous au
+   niveau 1, datés de la fin de leur première saison comptée.
+3. **Build local** : faire un `clean` après avoir récupéré le commit de la tâche 9. Sinon, d'anciens `.class` restent
+   dans `target/` et l'application ne démarre pas (voir Décisions, tâche 9).
+
+Points de la première vérification (constats dans [4-verification.md](4-verification.md)) :
 
 1. **Création par code d'accès, en conditions réelles** (`make dev`, `curl`) : vérifier que les succès sont évalués
    après le commit de la transaction englobante de `createMatchWithCode`. Aucun test automatique ne couvre ce chemin
