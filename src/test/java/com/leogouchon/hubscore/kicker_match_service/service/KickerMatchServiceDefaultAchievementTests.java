@@ -51,7 +51,7 @@ class KickerMatchServiceDefaultAchievementTests {
     private static final UUID C = UUID.fromString("00000000-0000-0000-0000-00000000000c");
     private static final UUID D = UUID.fromString("00000000-0000-0000-0000-00000000000d");
     private static final List<String> CATALOGUE = List.of("MATCHES_PLAYED", "WINS", "DISTINCT_PARTNERS", "ELO_PEAK",
-            "SEASON_CHAMPION", "SEASON_RUNNER_UP", "SEASON_THIRD", SwitchableTestAchievementRule.CODE);
+            "SEASON_CHAMPION", "SEASON_TOP_TWO", "SEASON_TOP_THREE", SwitchableTestAchievementRule.CODE);
 
     @Container
     @ServiceConnection
@@ -139,17 +139,23 @@ class KickerMatchServiceDefaultAchievementTests {
         assertThat(playerC.get("MATCHES_PLAYED").getUnlockedLevels()).isEmpty();
     }
 
+    // Codes of the first catalogue, replaced by SEASON_TOP_TWO and SEASON_TOP_THREE: a database may still hold them.
     @Test
-    void should_remove_unknown_code_when_elo_is_recalculated() {
+    void should_remove_former_season_codes_when_elo_is_recalculated() {
         matchService.createMatch(A, null, B, null, 10, 5, null);
-        jdbcTemplate.update("""
-                INSERT INTO kicker_player_achievements (id, player_id, achievement_code, current_value, version)
-                VALUES (?, ?, 'REMOVED_ACHIEVEMENT', 4, 0)
-                """, UUID.randomUUID(), A);
+        List<UUID> formerAchievements = List.of(
+                insertAchievementWithLevel(A, "SEASON_RUNNER_UP"),
+                insertAchievementWithLevel(A, "SEASON_THIRD")
+        );
 
         matchService.recalculateElo();
 
         assertThat(achievementsOf(A)).containsOnlyKeys(CATALOGUE);
+        for (UUID achievementId : formerAchievements) {
+            assertThat(count("""
+                    SELECT COUNT(*) FROM kicker_player_achievement_levels WHERE player_achievement_id = ?
+                    """, achievementId)).isZero();
+        }
     }
 
     @Test
@@ -253,6 +259,19 @@ class KickerMatchServiceDefaultAchievementTests {
                     VALUES (?, ?, NOW())
                     """, achievementId, level);
         }
+    }
+
+    private UUID insertAchievementWithLevel(UUID player, String code) {
+        UUID achievementId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO kicker_player_achievements (id, player_id, achievement_code, current_value, version)
+                VALUES (?, ?, ?, 1, 0)
+                """, achievementId, player, code);
+        jdbcTemplate.update("""
+                INSERT INTO kicker_player_achievement_levels (player_achievement_id, level, unlocked_at)
+                VALUES (?, 1, NOW())
+                """, achievementId);
+        return achievementId;
     }
 
     private Integer count(String sql, UUID id) {

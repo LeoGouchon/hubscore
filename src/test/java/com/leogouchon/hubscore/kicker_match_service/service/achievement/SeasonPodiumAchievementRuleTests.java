@@ -15,8 +15,8 @@ class SeasonPodiumAchievementRuleTests {
     private static final KickerSeason FIRST_SEASON = new KickerSeason(2024, 1);
 
     private final SeasonChampionAchievementRule champion = new SeasonChampionAchievementRule();
-    private final SeasonRunnerUpAchievementRule runnerUp = new SeasonRunnerUpAchievementRule();
-    private final SeasonThirdAchievementRule third = new SeasonThirdAchievementRule();
+    private final SeasonTopTwoAchievementRule topTwo = new SeasonTopTwoAchievementRule();
+    private final SeasonTopThreeAchievementRule topThree = new SeasonTopThreeAchievementRule();
 
     @Test
     void should_date_each_level_from_end_of_season_when_champion_twice() {
@@ -56,16 +56,69 @@ class SeasonPodiumAchievementRuleTests {
     }
 
     @Test
-    void should_count_each_place_only_for_its_achievement() {
-        PlayerHistory history = history(List.of(finish(FIRST_SEASON, 2), finish(FIRST_SEASON.next(), 3)));
+    void should_count_first_place_for_every_season_achievement() {
+        PlayerHistory history = history(List.of(finish(FIRST_SEASON, 1)));
+
+        for (SeasonPodiumAchievementRule rule : List.of(champion, topTwo, topThree)) {
+            AchievementProgress progress = rule.measure(history);
+            assertThat(progress.currentValue()).as(rule.code()).isEqualTo(1);
+            assertThat(progress.unlockedLevels(rule.thresholds())).as(rule.code())
+                    .isEqualTo(Map.of(1, FIRST_SEASON.end()));
+        }
+    }
+
+    @Test
+    void should_count_second_place_for_top_two_and_top_three() {
+        PlayerHistory history = history(List.of(finish(FIRST_SEASON, 2)));
 
         assertThat(champion.measure(history).currentValue()).isZero();
-        assertThat(runnerUp.measure(history).currentValue()).isEqualTo(1);
-        assertThat(runnerUp.measure(history).unlockedLevels(runnerUp.thresholds()))
+        assertThat(champion.measure(history).unlockedLevels(champion.thresholds())).isEmpty();
+        for (SeasonPodiumAchievementRule rule : List.of(topTwo, topThree)) {
+            AchievementProgress progress = rule.measure(history);
+            assertThat(progress.currentValue()).as(rule.code()).isEqualTo(1);
+            assertThat(progress.unlockedLevels(rule.thresholds())).as(rule.code())
+                    .isEqualTo(Map.of(1, FIRST_SEASON.end()));
+        }
+    }
+
+    @Test
+    void should_count_third_place_only_for_top_three() {
+        PlayerHistory history = history(List.of(finish(FIRST_SEASON, 3)));
+
+        for (SeasonPodiumAchievementRule rule : List.of(champion, topTwo)) {
+            AchievementProgress progress = rule.measure(history);
+            assertThat(progress.currentValue()).as(rule.code()).isZero();
+            assertThat(progress.unlockedLevels(rule.thresholds())).as(rule.code()).isEmpty();
+        }
+        assertThat(topThree.measure(history).currentValue()).isEqualTo(1);
+        assertThat(topThree.measure(history).unlockedLevels(topThree.thresholds()))
                 .isEqualTo(Map.of(1, FIRST_SEASON.end()));
-        assertThat(third.measure(history).currentValue()).isEqualTo(1);
-        assertThat(third.measure(history).unlockedLevels(third.thresholds()))
-                .isEqualTo(Map.of(1, FIRST_SEASON.next().end()));
+    }
+
+    @Test
+    void should_count_seasons_at_place_or_better_with_raised_thresholds() {
+        KickerSeason secondSeason = FIRST_SEASON.next();
+        KickerSeason thirdSeason = secondSeason.next();
+        PlayerHistory history = history(List.of(
+                finish(FIRST_SEASON, 1),
+                finish(secondSeason, 2),
+                finish(thirdSeason, 3)
+        ));
+
+        assertThat(champion.measure(history).currentValue()).isEqualTo(1);
+        assertThat(topTwo.measure(history).currentValue()).isEqualTo(2);
+        assertThat(topTwo.measure(history).unlockedLevels(topTwo.thresholds()))
+                .isEqualTo(Map.of(1, FIRST_SEASON.end()));
+        assertThat(topThree.measure(history).currentValue()).isEqualTo(3);
+        assertThat(topThree.measure(history).unlockedLevels(topThree.thresholds()))
+                .isEqualTo(Map.of(1, FIRST_SEASON.end(), 2, thirdSeason.end()));
+    }
+
+    @Test
+    void should_use_thresholds_of_the_brief() {
+        assertThat(champion.thresholds()).containsExactly(1, 2, 3, 5, 8);
+        assertThat(topTwo.thresholds()).containsExactly(1, 3, 5, 8, 12);
+        assertThat(topThree.thresholds()).containsExactly(1, 3, 5, 10, 15);
     }
 
     @Test

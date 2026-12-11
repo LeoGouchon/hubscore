@@ -29,6 +29,10 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 8** : faite. Commit `feat(kicker): expose player achievements endpoint`. Vérification : `./mvnw -B test`
   (Docker démarré) → `BUILD SUCCESS`, 176 tests, 0 échec, 0 erreur, 0 ignoré ; endpoint testé sans jeton, filtres
   de sécurité actifs (`200`, `404`, `400` générique) et de bout en bout sur PostgreSQL avec la règle de test.
+- **Tâche 9** : faite. Commit `feat(kicker): turn runner-up and third into season top two and top three`.
+  Vérification : `grep` des anciens noms → seulement `should_remove_former_season_codes_when_elo_is_recalculated` ;
+  `./mvnw -B clean test` (Docker démarré) → `BUILD SUCCESS`, 181 tests, 0 échec, 0 erreur, 0 ignoré ; base de
+  `make dev` non touchée.
 
 ## Décisions
 
@@ -62,6 +66,14 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   modification et le retrait d'un succès (rattrapage, kicker-app). La ligne P2 des erreurs de Spring MVC dans
   `tech-debt.md` précise qu'il faudra fondre le handler ciblé dans `ResponseEntityExceptionHandler`, faute de quoi
   Spring refuserait de démarrer (handlers ambigus).
+- **Tâche 9** :
+    - `should_count_tied_places_for_top_two_and_top_three` : « D : aucun niveau » du plan est restreint aux trois
+      succès de saison. Avec ses 20 matchs, D a bien des niveaux de Matchs joués et de Victoires.
+    - La preuve passe par `./mvnw -B clean test`. Sans `clean`, après les renommages, `target/classes` garde
+      `SeasonRunnerUpAchievementRule.class` et `SeasonThirdAchievementRule.class`. Le scan de Spring les charge, ils
+      appellent l'ancien constructeur et le contexte ne démarre pas : 17 erreurs dans les 4 classes de tests qui
+      démarrent l'application. La CI part d'un checkout neuf. L'image Docker fait `mvn clean package` : `make dev`
+      n'est pas concerné. En local, il faut un `clean` après avoir récupéré ce commit.
 
 ## Raccourcis
 

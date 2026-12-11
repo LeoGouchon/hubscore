@@ -26,12 +26,12 @@ class AchievementCatalogTests {
     @Test
     void should_list_catalogue_in_order() {
         AchievementCatalog catalog = new AchievementCatalog(List.of(
-                new SeasonThirdAchievementRule(),
+                new SeasonTopThreeAchievementRule(),
                 new EloPeakAchievementRule(),
                 new WinsAchievementRule(),
                 new SeasonChampionAchievementRule(),
                 new DistinctPartnersAchievementRule(),
-                new SeasonRunnerUpAchievementRule(),
+                new SeasonTopTwoAchievementRule(),
                 new MatchesPlayedAchievementRule()
         ));
 
@@ -41,8 +41,8 @@ class AchievementCatalogTests {
                 "DISTINCT_PARTNERS",
                 "ELO_PEAK",
                 "SEASON_CHAMPION",
-                "SEASON_RUNNER_UP",
-                "SEASON_THIRD"
+                "SEASON_TOP_TWO",
+                "SEASON_TOP_THREE"
         );
     }
 

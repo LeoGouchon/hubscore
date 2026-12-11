@@ -31,8 +31,8 @@ démarrer si deux règles ont le même code ou si des seuils ne sont pas stricte
 | `DISTINCT_PARTNERS` | 30 | partenaires distincts en 2 contre 2 | 3, 5, 10, 15, 20, 30 |
 | `ELO_PEAK` | 40 | sommet de l'ELO global, à partir du 10e match | 1550, 1600, 1700 … 2500 |
 | `SEASON_CHAMPION` | 50 | saisons terminées à la 1re place | 1, 2, 3, 5, 8 |
-| `SEASON_RUNNER_UP` | 60 | saisons terminées à la 2e place | 1, 2, 3, 5, 8 |
-| `SEASON_THIRD` | 70 | saisons terminées à la 3e place | 1, 2, 3, 5, 8 |
+| `SEASON_TOP_TWO` | 60 | saisons terminées à la 2e place ou mieux | 1, 3, 5, 8, 12 |
+| `SEASON_TOP_THREE` | 70 | saisons terminées à la 3e place ou mieux | 1, 3, 5, 10, 15 |
 
 Une règle mesure l'**historique complet** d'un joueur (`PlayerHistory` : ses matchs dans l'ordre chronologique et ses
 podiums de saisons terminées) et renvoie une `AchievementProgress` :
@@ -99,6 +99,9 @@ Le podium d'une saison reprend le calcul du classement de saison affiché (au mo
 saisonnier après le dernier match, ex æquo à la même place), mais lit les tables et non `mv_player_match_facts`,
 périmée pendant une correction. `KickerEloSeasonalRepositoryTests` compare les deux.
 
+- Une saison fait avancer chaque succès de saison dont elle atteint la place (`SeasonPodiumAchievementRule`, place
+  ou mieux) : un champion avance les trois, un 2e le top 2 et le top 3, un 3e le top 3 seul. Des ex æquo partagent
+  la place, donc ses succès.
 - La saison en cours ne compte jamais : seuls les matchs d'avant `KickerSeason.of(clock.instant()).start()` sont lus.
 - Un podium est daté de la fin de sa saison (`KickerSeason.end()`), donc de la frontière, même attribué plus tard.
 - **Fuseau** : `KickerSeason` découpe les saisons dans le fuseau de la JVM (UTC dans Docker), comme le classement
