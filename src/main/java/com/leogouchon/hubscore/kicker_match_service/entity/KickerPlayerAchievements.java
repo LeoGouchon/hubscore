@@ -90,13 +90,6 @@ public class KickerPlayerAchievements {
         return true;
     }
 
-    /**
-     * @return the highest unlocked level, {@code 0} if none
-     */
-    public int level() {
-        return unlockedLevels.keySet().stream().mapToInt(Integer::intValue).max().orElse(0);
-    }
-
     public Map<Integer, Instant> getUnlockedLevels() {
         return Collections.unmodifiableMap(unlockedLevels);
     }

@@ -23,7 +23,6 @@ class KickerPlayerAchievementsTests {
         assertThat(changed).isTrue();
         assertThat(achievement.getCurrentValue()).isEqualTo(37);
         assertThat(achievement.getUnlockedLevels()).containsExactlyInAnyOrderEntriesOf(Map.of(1, FIRST, 2, SECOND));
-        assertThat(achievement.level()).isEqualTo(2);
     }
 
     @Test
@@ -45,14 +44,13 @@ class KickerPlayerAchievementsTests {
         assertThat(changed).isTrue();
         assertThat(achievement.getCurrentValue()).isEqualTo(99);
         assertThat(achievement.getUnlockedLevels()).containsOnlyKeys(1);
-        assertThat(achievement.level()).isEqualTo(1);
     }
 
     @Test
-    void should_return_level_zero_when_no_level_is_unlocked() {
+    void should_store_value_without_level_when_no_level_is_unlocked() {
         achievement.applyEvaluation(3, Map.of());
 
-        assertThat(achievement.level()).isZero();
+        assertThat(achievement.getCurrentValue()).isEqualTo(3);
         assertThat(achievement.getUnlockedLevels()).isEmpty();
     }
 
