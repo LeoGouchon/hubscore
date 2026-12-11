@@ -16,8 +16,10 @@ des succès : [../architecture/achievements.md](../architecture/achievements.md)
 
 La règle ne lit que `PlayerHistory` : les matchs du joueur (date, scores, partenaire, adversaires, ELO global après le
 match) et ses podiums de saisons terminées. **Si le succès demande une autre donnée** (ELO saisonnier de chaque
-match, série en cours, donnée d'un autre domaine), ce n'est plus un simple ajout : la requête d'historique, le
-service d'évaluation et peut-être ses déclencheurs changent. Cadre-le et planifie-le comme une évolution de la
+match, série en cours, donnée d'un autre domaine), ce n'est plus un simple ajout : les deux requêtes d'historique
+(`findMatchHistoryByPlayerIdIn` et `findAllMatchHistory` de `KickerEloRepository`, à modifier ensemble, sinon une
+règle verrait la donnée après un match et pas au rattrapage), le service d'évaluation et peut-être ses déclencheurs
+changent. Cadre-le et planifie-le comme une évolution de la
 mécanique (`/gouchon:feature`).
 
 ## Checklist

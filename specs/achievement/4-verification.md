@@ -1,90 +1,90 @@
 # Rapport de vérification : Succès
 
-- **Statut** : bloqué (cycle des statuts : `specs/README.md`)
-- **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : vérification à refaire après l'implémentation.
+- **Statut** : validé (cycle des statuts : `specs/README.md`)
+- **Révision** : seconde vérification, le 2026-12-11, après la révision du brief (top 2 et top 3 de saison, tâche 9).
+  Toutes les étapes sont refaites ; les preuves de la première vérification (2026-12-10) ne sont reprises que là où
+  c'est dit, pour du code que la révision n'a pas touché.
 - **Brief** : [1-brief.md](1-brief.md) · **Plan** : [2-plan.md](2-plan.md) · **Journal** : [3-execution.md](3-execution.md)
-- **Commits vérifiés** : `origin/dev...93efcc1` (revue sur `4ab6e17`, puis la correction `93efcc1`)
+- **Commits vérifiés** : `origin/dev...ee12ba5` (code jusqu'à `2ce3e9e`)
 
 ## Verdict
 
-Prêt après la checklist ci-dessous. Tous les critères d'acceptation sont prouvés par les tests et vérifiés en
-conditions réelles, `ADMIN` compris. Il reste les droits `USER`, la CI et deux contrôles de production. La revue n'a
-trouvé aucun constat à corriger. Un bug qui existait déjà (compteur du code d'accès) est ajouté à la dette P1.
+Prêt après la checklist ci-dessous. La révision (top 2 et top 3 de saison) est prouvée par les tests et en
+conditions réelles. Le retrait des anciens codes est constaté sur la base qui les contenait, et les valeurs du brief
+sur le seed qu'il décrit. La revue indépendante conclut « prêt » : aucun constat à corriger ; un à améliorer, reporté
+en dette P3 ; deux optionnels, l'un ignoré, l'autre traité dans la doc. Il reste les droits `USER`, la CI et deux
+contrôles de production.
 
 ## Preuves automatiques
 
 | Commande | Résultat |
 | -------- | -------- |
-| `./mvnw -B test` (Docker démarré, 2026-12-10) | `BUILD SUCCESS`, 176 tests, 0 échec, 0 erreur, 0 ignoré ; les 7 classes Testcontainers ont tourné (`KickerEloRepositoryTests` 3, `KickerEloSeasonalRepositoryTests` 5, `KickerMatchRepositoryTests` 6, `KickerPlayerAchievementRepositoryTests` 3, `KickerAchievementEvaluationServiceDefaultCatchUpTests` 3, `KickerMatchServiceDefaultAchievementTests` 8, `KickerMatchServiceDefaultEloRecalculationTests` 3) ; 43,8 s |
-| `./mvnw -B test` (Docker démarré, après la correction `93efcc1`) | `BUILD SUCCESS`, 176 tests, 0 échec, 0 erreur, 0 ignoré ; 53,8 s |
+| `./mvnw -B test` (Docker démarré, 2026-12-11) | `BUILD SUCCESS`, 181 tests, 0 échec, 0 erreur, 0 ignoré, 41,4 s. Les 7 classes Testcontainers ont tourné : `KickerEloRepositoryTests` 3, `KickerEloSeasonalRepositoryTests` 5, `KickerMatchRepositoryTests` 6, `KickerPlayerAchievementRepositoryTests` 3, `KickerAchievementEvaluationServiceDefaultCatchUpTests` 4, `KickerMatchServiceDefaultAchievementTests` 8, `KickerMatchServiceDefaultEloRecalculationTests` 3. Les lignes `ERROR` du log viennent des tests des cas d'échec (contrainte d'unicité, rattrapage et passage horaire en échec, évaluation en échec après un match) |
+
+Pas de `clean` : `target/classes` ne contenait plus les `.class` des anciennes règles (point 3 du journal).
 
 ## Critères d'acceptation
 
 | Critère du brief | Preuve | Statut |
 | ---------------- | ------ | ------ |
-| `GET …/achievements` : `200` sans jeton, 7 succès dans l'ordre ; `404` joueur inconnu ; `400` générique | Tests : `KickerAchievementControllerTests` (3, filtres de sécurité actifs), `KickerAchievementServiceDefaultTests.should_return_catalogue_in_order_with_levels_and_dates`. `curl` : Colin Dalaska → `200`, 7 succès dans l'ordre du catalogue ; UUID inconnu → `404` `{"message":"Player not found","errors":{}}` ; `abc` → `400` `{"message":"Invalid value for parameter 'playerId'","errors":{}}` | ok |
-| Joueur sans match : tout le catalogue au niveau 0, sans date | `should_return_empty_catalogue_when_player_has_no_achievement` ; `curl` Colin Dalaska : `level` 0 partout, `currentValue` 0 (`null` pour `ELO_PEAK`), tous les `unlockedAt` à `null` | ok |
-| Match qui franchit un seuil : niveau et valeur aussitôt, datés du match | Tests : `should_unlock_level_dated_from_tenth_match_when_match_is_created` (PostgreSQL), `should_calculate_elo_in_order_and_evaluate_match_players_after_commit`, `should_create_match_with_code_and_mark_code_used`. `curl` : `POST /matches/public` code `PUBLIC`, Niki Lauda (9 matchs) contre Colin Dalaska → `201` ; `GET` : `MATCHES_PLAYED` niveau 1, valeur 10, `unlockedAt` `2026-12-10T17:50:02.495Z` = `createdAt` du match. Chemin connecté : même code (test), checklist | ok |
-| Échec de l'évaluation après un match : match gardé, requête réussie, réparation au prochain déclenchement | `should_keep_match_and_elo_when_evaluation_fails_after_creation` (PostgreSQL), `should_repair_achievements_at_next_match_after_failed_evaluation`, `should_log_and_swallow_failure_when_evaluation_after_match_fails` | ok |
-| Suppression : tous les joueurs réévalués, niveau retiré même hors du match, tout ou rien | `should_realign_every_player_when_match_is_deleted` et `should_keep_match_when_evaluation_fails_during_deletion` (PostgreSQL), `should_propagate_failure_when_evaluation_fails_during_recalculation`. Conditions réelles avec le compte `ADMIN` du seed : `DELETE` du match de test → `204` en 330 ms, match retiré ; Niki Lauda revient à `MATCHES_PLAYED` niveau 0 et valeur 9, `ELO_PEAK` `null`. Toute la table des succès est identique à son état d'avant la création du match. Seule exception : Colin Dalaska garde 7 lignes à valeur 0 et ne revient pas à « aucune ligne », pour une réponse d'API identique. `POST /recalculate-elo` → `200` en 219 ms, succès inchangés `version` comprise. Sans jeton → `401` | ok |
-| Podium de fin de saison, ex æquo compris, au plus une heure après la frontière, daté de la frontière ; saison en cours exclue | Tests à horloge fixée : `should_award_last_finished_season_podium_dated_at_season_end`, `should_award_podium_of_season_ending_at_current_instant`, `should_exclude_current_season_from_podiums`, `KickerAchievementSchedulerTests` (cron horaire) ; comparaison au classement affiché : `KickerEloSeasonalRepositoryTests` (5, PostgreSQL). Conditions réelles, comparé à `GET /stats/season/{year}/{quarter}` : T2 2026 Hamilton / Zidane / Rabiot, daté `2026-07-01T00:00:00Z` ; T3 2026 Zidane / Sarkozy / Hamilton et Rabiot ex æquo 3e, daté `2026-10-01T00:00:00Z` ; T4 2026 (en cours) : rien. T1 2026 : le classement affiché n'a **aucun** joueur classé (9 matchs au plus), donc aucun podium ; le brief en annonçait un, son relevé du seed était inexact, la règle est conforme | ok |
-| Sommet d'ELO : l'ELO des 9 premiers matchs est ignoré | `EloPeakAchievementRuleTests` (`should_ignore_elo_before_tenth_match`, `should_return_null_value_when_less_than_ten_matches`) ; `curl` Niki Lauda : `ELO_PEAK` `null` à 9 matchs, `1490` après le 10e (ELO après ce match) | ok |
-| Rattrapage au déploiement : dates historiques, idempotent, seuil réaligné, échec sans blocage | `KickerAchievementEvaluationServiceDefaultCatchUpTests` (PostgreSQL : historique, second passage sans changement, podium), `should_realign_levels_when_thresholds_change`, `should_log_and_swallow_failure_when_catch_up_fails`. Conditions réelles : `make rebuild` → `V21` appliquée, 189 agrégats (27 joueurs × 7) et 194 niveaux ; redémarrage de l'API → lignes identiques, `version` comprise (aucune écriture) | ok |
-| Ajouter un succès = une règle et ses tests, sans migration | `should_evaluate_store_and_return_rule_added_only_in_test` (PostgreSQL, règle ajoutée dans le test seul) | ok |
-| Aucun endpoint n'écrit de succès | Diff : un seul mapping ajouté, `@GetMapping("/{playerId}/achievements")` ; `SecurityConfig` inchangé ; `POST`, `PUT`, `PATCH`, `DELETE` sur la route → `401` | ok |
-| ELO et contrats existants inchangés | `should_compute_same_elo_at_creation_as_full_recalculation`, tests existants verts. Conditions réelles : ELO global (1476 → 1490, 1500 → 1486) et saisonnier du match créé identiques après redémarrage (recalcul complet du profil `dev`) ; `201`, `Location` et corps de la création inchangés | ok |
+| `GET …/achievements` : `200` sans jeton, 7 succès dans l'ordre ; `404` joueur inconnu ; `400` générique | Tests : `KickerAchievementControllerTests` (3, filtres de sécurité actifs), `KickerAchievementServiceDefaultTests`. `curl` après `make rebuild` : Colin Dalaska → `200`, `MATCHES_PLAYED, WINS, DISTINCT_PARTNERS, ELO_PEAK, SEASON_CHAMPION, SEASON_TOP_TWO, SEASON_TOP_THREE` ; UUID inconnu → `404` `{"message":"Player not found","errors":{}}` ; `abc` → `400` `{"message":"Invalid value for parameter 'playerId'","errors":{}}` | ok |
+| Joueur sans match : tout le catalogue au niveau 0, sans date | `should_return_empty_catalogue_when_player_has_no_achievement` ; `curl` Colin Dalaska : `level` 0 et `currentValue` 0 partout (`null` pour `ELO_PEAK`), 48 `unlockedAt` sur 48 à `null` ; seuils du top 2 `[1,3,5,8,12]` et du top 3 `[1,3,5,10,15]` | ok |
+| Match qui franchit un seuil : niveau et valeur aussitôt, datés du match | Tests : `should_unlock_level_dated_from_tenth_match_when_match_is_created` (PostgreSQL), `KickerEloRecalculationServiceDefaultTests`, `KickerMatchServiceDefaultPublicCreateTests`. `curl` : `POST /matches/public` code `PUBLIC`, Niki Lauda (9 matchs) 10 – 5 Colin Dalaska → `201` en 0,14 s, `Location` présent ; `GET` : `MATCHES_PLAYED` niveau 1, valeur 10, `unlockedAt` `2026-12-11T14:51:30.762Z` = `createdAt` du match. Chemin connecté : même code (test), checklist | ok |
+| Échec de l'évaluation après un match : match gardé, requête réussie, réparation au prochain déclenchement | `should_keep_match_and_elo_when_evaluation_fails_after_creation` (PostgreSQL), `should_repair_achievements_at_next_match_after_failed_evaluation`, `KickerEloRecalculationServiceDefaultTests` (échec journalisé, jamais propagé) | ok |
+| Suppression : tous les joueurs réévalués, niveau retiré même hors du match, tout ou rien | `should_realign_every_player_when_match_is_deleted` et `should_keep_match_when_evaluation_fails_during_deletion` (PostgreSQL). Conditions réelles avec un jeton `ADMIN` : faites à la première vérification (`DELETE` → `204`, niveaux retirés, `POST /recalculate-elo` → `200`), non refaites : aucun jeton dans cette session, et la révision ne touche ni la suppression, ni le recalcul, ni l'évaluation (`2ce3e9e` ne change que les règles de saison, leurs tests et la doc). Sans jeton → `401` | ok |
+| Podium de fin de saison, au plus une heure après la frontière, daté de la frontière ; saison en cours exclue | Tests à horloge fixée (`KickerAchievementEvaluationServiceDefaultTests`, `KickerAchievementSchedulerTests`) et comparaison au classement affiché (`KickerEloSeasonalRepositoryTests`, PostgreSQL). Conditions réelles après `make rebuild`, comparé à `GET /stats/season/2026/{q}` : T1 aucun classé, aucun podium ; T2 Hamilton / Zidane / Rabiot, datés `2026-07-01T00:00:00Z` ; T3 Zidane / Hamilton / Sarkozy, datés `2026-10-01T00:00:00Z` ; T4 en cours (Hamilton 1er) : rien, la valeur de champion de Hamilton reste 1 | ok |
+| Top 2 et top 3 : place 2 ou mieux, 3 ou mieux, ex æquo compris, seuils relevés | Tests : `SeasonPodiumAchievementRuleTests` (9 : 1re place → les trois succès, 2e → top 2 et top 3, 3e → top 3 seul, valeurs 2 et 3 sous les seuils relevés, seuils du brief), `should_award_last_finished_season_podium` et `should_count_tied_places_for_top_two_and_top_three` (PostgreSQL, ex æquo 1, 2, 2, 4 et 1, 1, 3). Conditions réelles, deux bases : **(a)** base de `make dev` construite le 2026-12-10 (T3 : Zidane, Sarkozy, Hamilton et Rabiot ex æquo 3es), redémarrée sur la nouvelle image : exactement les valeurs du brief, top 2 → Hamilton 1, Zidane 2, Sarkozy 1, Rabiot 0 ; top 3 → Hamilton 2, Zidane 2, Rabiot 2, Sarkozy 1 ; tous au niveau 1, datés `2026-07-01` (Sarkozy `2026-10-01`). **(b)** base reconstruite le 2026-12-11 : le seed date ses matchs depuis `CURRENT_DATE`, donc le podium du T3 a changé (Zidane, Hamilton, Sarkozy, sans ex æquo). Valeurs conformes à ce classement : top 2 → Hamilton 2, Zidane 2, Sarkozy 0, Rabiot 0 ; top 3 → Hamilton 2, Zidane 2, Rabiot 1, Sarkozy 1 | ok |
+| Plus aucune trace des anciens codes | `should_remove_former_season_codes_when_elo_is_recalculated` (PostgreSQL, vrais anciens codes avec un niveau). Conditions réelles, sans `make rebuild` : avant, 28 agrégats `SEASON_RUNNER_UP` (2 niveaux) et 28 `SEASON_THIRD` (3 niveaux) ; image reconstruite et API redémarrée → 0 agrégat et 0 niveau pour ces codes, aucun niveau orphelin. Les 5 autres succès sont identiques ligne à ligne, `version` comprise. Aucun ancien code dans les réponses de l'endpoint. En profil `dev`, `DevBootstrapRunner` (recalcul) passe avant le rattrapage : les deux appellent `evaluateAllPlayers`, et le rattrapage seul est prouvé par `KickerAchievementSchedulerTests` et le test PostgreSQL | ok |
+| Sommet d'ELO : l'ELO des 9 premiers matchs est ignoré | `EloPeakAchievementRuleTests` (5) ; `curl` Niki Lauda : `ELO_PEAK` `null` à 9 matchs, `1490` après le 10e (ELO global après ce match) | ok |
+| Rattrapage au déploiement : dates historiques, idempotent, seuil réaligné, échec sans blocage | `KickerAchievementEvaluationServiceDefaultCatchUpTests` (PostgreSQL), `should_realign_levels_when_thresholds_change`, `KickerAchievementSchedulerTests` (échec absorbé). Conditions réelles : `make rebuild` → 21 migrations, rattrapage 0,06 s, aucune erreur ; deux redémarrages (base d'hier, puis base reconstruite après le match) → lignes identiques, `version` comprise. Le changement de catalogue de la révision a servi de cas réel : nouveaux codes attribués avec leurs dates historiques, anciens retirés | ok |
+| Ajouter un succès = une règle et ses tests, sans migration | `should_evaluate_store_and_return_rule_added_only_in_test` (PostgreSQL). La révision l'a aussi montré : deux règles remplacées, aucune migration, ni l'évaluation, ni le passage horaire, ni l'endpoint touchés | ok |
+| Aucun endpoint n'écrit de succès | Diff : un seul mapping ajouté (`@GetMapping("/{playerId}/achievements")`) ; `SecurityConfig` inchangé ; `POST`, `PUT`, `PATCH`, `DELETE` sur la route → `401` | ok |
+| ELO et contrats existants inchangés | `should_compute_same_elo_at_creation_as_full_recalculation`, tests existants verts. Conditions réelles : ELO du match créé, global (Lauda 1476 → 1490, Dalaska 1500 → 1486) et saisonnier (1500 → 1513, 1500 → 1487), identique après redémarrage (recalcul complet du profil `dev`) ; `201`, `Location` et corps de la création inchangés | ok |
 | `./mvnw -B test` vert avec Docker, CI de la PR verte | Voir Preuves automatiques. CI : pas encore de PR | ok ; CI non vérifiée |
-| Documentation à jour | Diff de `docs/` relu : `api.md`, `achievements.md`, ADR 0008, glossaire, `add-an-achievement.md`, sommaires, `tech-debt.md` (création hors façade et `@EnableScheduling` sans tâche retirés, erreurs de Spring MVC en partie traitées), `elo-and-stats.md` et `overview.md` | ok |
+| Documentation à jour | Diff de `docs/` relu : `achievements.md` (catalogue et « Fin de saison » au top 2 et au top 3), glossaire (top 2 et top 3 ajoutés, vice-champion et troisième gardés comme places), `api.md`, ADR 0008, `add-an-achievement.md`, sommaires, `tech-debt.md`. Aucun ancien code dans `docs/` | ok |
 
 ## Revue de code
 
-Sous-agent indépendant sur `origin/dev...4ab6e17`, verdict « prêt » : aucun constat à corriger. Ses cinq points de
-vigilance sont OK : transaction de `createMatchWithCode`, évaluation avant le rafraîchissement de la vue, ordre
-global puis saisonnier, passage horaire à la frontière, `ELO_PEAK` à `null` sous 10 matchs. Il a aussi vérifié
-`afterCommit` + `REQUIRES_NEW` (un échec ne change pas le `201`), le verrou (pas de deadlock), le démarrage (échec
-absorbé), l'idempotence (`@Version` inchangé) et le handler `400` (aucune valeur saisie dans la réponse). Chaque
-constat ci-dessous a été relu dans le code.
+Sous-agent indépendant sur `origin/dev...ee12ba5`, relecture de toute la plage, la révision `2ce3e9e` en détail.
+Verdict « prêt » : aucun bug, aucune faille, aucun écart de convention. Les 5 points de vigilance du plan initial et
+les 4 de la révision sont conformes. Il a notamment confirmé la suppression des niveaux d'un code retiré
+(`@ElementCollection` et FK `ON DELETE CASCADE`), le rattrapage qui appelle `evaluateAllPlayers` et les ex æquo par
+`RANK()`. Seule réserve, déjà en dette P1 : le code d'accès n'est pas compté. Chaque constat ci-dessous a été relu
+dans le code.
 
-- **Corrigés** :
-    - **Optionnel 2**. `KickerPlayerAchievements.level()` n'était appelé que par ses tests :
-      `KickerAchievementResponseDTO.of` recalcule le même maximum. La méthode et ses assertions sont retirées, et le
-      test du cas « aucun niveau » vérifie maintenant la valeur. Le niveau 0 reste couvert côté DTO
-      (`should_return_empty_catalogue_when_player_has_no_achievement`). Commit `93efcc1`
-      (`refactor(kicker): remove unused level accessor from player achievements`). Preuve : `./mvnw -B test` (Docker)
-      → `BUILD SUCCESS`, 176 tests, 0 échec, 0 erreur, 0 ignoré.
-- **Non traités**, reportés dans `docs/tech-debt.md` sur décision de l'utilisateur :
-    - **À améliorer 1**. La création par code d'accès n'a pas de test d'intégration. `createMatchWithCode` n'est
-      couverte que par un test Mockito (`KickerMatchServiceDefaultPublicCreateTests`), qui ne voit ni la frontière de
-      transaction ni le bug de `usage_count`. Le `curl` de cette vérification couvre le chemin. Le test est ajouté à
-      l'action de la ligne P1 du code d'accès, pour l'écrire avec sa correction.
-    - **Optionnel 3**. `WINS` compte `ownScore > opponentScore` (`PlayedMatch.won()`), la fiche joueur
-      `player_score = 10`. Les deux définitions sont identiques pour tout match conforme au glossaire (premier à
-      10 buts), mais divergent pour un score hors règle (11-7), que l'API accepte aujourd'hui. L'écart est noté dans la
-      ligne P3 de `KickerMatchRequestDTO`, dont l'action (valider le score à 10) le résout.
-- **Risques relevés, non mesurables ici** :
-    - `kicker_matches.created_at` est nullable depuis `V3`. Une ligne nulle en production ferait échouer le rattrapage
-      et chaque évaluation de ses joueurs (elle casse déjà le recalcul de l'ELO). Le constructeur de `KickerMatches`
-      remplit toujours la date : seules d'anciennes lignes sont concernées. Le contrôle est dans la checklist.
-    - Pendant l'`afterCommit`, une création tient deux connexions (celle de la requête, gardée par `open-in-view`, et
-      celle de `REQUIRES_NEW`). Le pool de production en a 5 (`DB_POOL_MAXIMUM_SIZE`). Cinq créations commitées au même
-      instant pourraient l'épuiser pendant 30 s : la réponse est lente, puis l'évaluation échoue, ce qui est journalisé
-      et réparé au déclenchement suivant. C'est peu probable vu l'usage, et ça disparaît avec `open-in-view: false`
-      (dette P2 existante).
+- **Corrigés** : aucun.
+- **Non traités**, sur décision de l'utilisateur :
+    - **À améliorer 1. Branche « sans transaction » inatteignable**
+      (`KickerEloRecalculationServiceDefault.java:65-68`). `handleMatchCreated` est `@Transactional` et n'est
+      appelée que par son proxy, depuis `KickerMatchServiceDefault.createMatch`. Le test
+      `isActualTransactionActive()` vaut donc toujours `true`. La branche qui évalue tout de suite, avant le commit,
+      ne sert qu'aux tests `should_evaluate_players_immediately_when_no_transaction_is_active` et
+      `should_log_and_swallow_failure_when_evaluation_after_match_fails`. Correction : enregistrer la synchronisation
+      sans condition, supprimer le premier test, et faire passer le second par une transaction simulée.
+      **Décision** : reporté en dette P3.
+    - **Optionnel 2. Retour `boolean` jamais lu** (`KickerPlayerAchievements.java:75`). Le seul appelant de
+      production, `KickerAchievementEvaluationServiceDefault.java:143`, ignore le retour de `applyEvaluation`. Seuls
+      les tests de l'entité le lisent. Correction : passer la méthode en `void` et garder le retour anticipé, qui
+      évite d'incrémenter `version`. **Décision** : ignoré, le retour rend lisibles les tests de l'entité.
+    - **Optionnel 3. Deux requêtes d'historique quasi identiques** (`KickerEloRepository.java:40-81`).
+      `findMatchHistoryByPlayerIdIn` et `findAllMatchHistory` ne diffèrent que par le `WHERE`.
+      `docs/process/add-an-achievement.md` parle de « la requête d'historique » au singulier. Une donnée ajoutée
+      dans une seule des deux donnerait des niveaux différents selon que l'évaluation suit un match ou un rattrapage.
+      Correction : nommer les deux requêtes dans `add-an-achievement.md`. **Décision** : fait, la doc nomme
+      maintenant les deux requêtes à modifier ensemble.
 
 ## Vérification en conditions réelles
 
 | Vérification | Résultat |
 | ------------ | -------- |
-| Démarrage (`make rebuild`, projet `hubscore-feat-achievement`, base neuve) | `pong` en ~14 s ; 21 migrations dont `V21__create_kicker_player_achievements` ; `DevBootstrapRunner` (ELO + succès) 0,5 s, puis rattrapage 0,06 s ; aucune erreur dans les logs |
+| Base existante, nouvelle image (point 1 de la révision) | Image reconstruite, API redémarrée sur la base de `make dev` construite le 2026-12-10, sans `make rebuild` : anciens codes retirés, rien d'autre ne change (voir critères). Second redémarrage : aucune écriture |
+| Démarrage après `make rebuild` (base neuve) | `pong` en ~8 s ; 21 migrations appliquées ; `DevBootstrapRunner` (ELO + succès) 0,53 s, puis rattrapage 0,06 s ; aucune erreur dans les logs |
 | Endpoint public | `200`, `404`, `400` conformes au brief (voir critères) |
-| Création par code d'accès (point de vigilance 1) | `201`, succès de Niki Lauda évalués après le commit englobant. **Constat hors périmètre** : `usage_count` du code `PUBLIC` reste à 0 et `last_used_at` vide. Bug déjà présent sur `dev` (le `entityManager.clear()` de l'ELO saisonnier détache le code avant `markUsed()`), ajouté à la dette P1 |
-| Endpoints protégés sans jeton | `DELETE /matches/{id}`, `POST /matches/recalculate-elo`, `POST /matches` → `401` ; code d'accès invalide → `401` |
-| Endpoints protégés avec un jeton `ADMIN` | identity server lancé en local (`http://localhost:8081`, projet Docker `identity-server`). L'agent s'est connecté avec le compte `admin@gmail.com` du seed de dev, à la demande explicite de l'utilisateur (le profil prévoit d'habitude un jeton fourni par l'utilisateur), en Authorization Code + PKCE (client `kicker-client`, audience `https://backend.api.default/`). `DELETE` du match de test → `204` ; `POST /recalculate-elo` → `200` (voir critères) |
-| Endpoints protégés avec un jeton `USER` | Non vérifié : jeton du compte `user@gmail.com` obtenu, mais les appels ont été refusés par le mode de permission de l'agent (`DELETE` sur un match réel du seed). Reste dans la checklist |
-| Base | Tables `kicker_player_achievements` et `kicker_player_achievement_levels` créées ; après la création : seules les lignes de Niki Lauda et Colin Dalaska changent ; redémarrage idempotent |
-| Podiums du seed | Conformes au classement affiché (voir critères) |
-| Durées (volume de dev, 29 joueurs) | Recalcul complet ELO + succès 0,4 à 0,5 s au démarrage, 219 ms par `POST /recalculate-elo` ; suppression 330 ms ; rattrapage 0,05 s |
-| Profil `dev` : double évaluation au démarrage (point 5 du journal) | Confirmée dans les logs (`DevBootstrapRunner` puis rattrapage), sans effet sur les données |
+| Podiums du seed (point 2 de la révision) | Conformes au classement affiché, sur la base d'hier comme sur la base reconstruite (voir critères) |
+| Création par code d'accès | `201`, succès de Niki Lauda évalués après le commit englobant. `usage_count` du code `PUBLIC` toujours à 0 : bug P1 déjà dans `docs/tech-debt.md` |
+| Endpoints protégés sans jeton | `DELETE /matches/{id}`, `POST /matches/recalculate-elo`, `POST /matches` → `401` ; code d'accès invalide → `401` ; le match est toujours là |
+| Endpoints protégés avec un jeton `ADMIN` ou `USER` | Non refait : aucun jeton dans cette session. `ADMIN` vérifié à la première vérification sur un code que la révision ne touche pas ; `USER` reste dans la checklist |
+| Base | Après `make rebuild` et le match de test : 196 agrégats (28 joueurs × 7 succès), aucun code hors catalogue |
 
 ## À faire par l'utilisateur
 
@@ -92,24 +92,26 @@ constat ci-dessous a été relu dans le code.
     - `POST /api/v1/kicker/matches` → `201`, et les succès des joueurs du match sont à jour ;
     - `DELETE /api/v1/kicker/matches/{id}` et `POST /api/v1/kicker/matches/recalculate-elo` → refusés (`403`, ou
       `400` tant que la dette P1 du handler n'est pas corrigée), et le match est toujours là.
-- [ ] **Production**, si la feature est déployée avant : le 1er janvier 2027 après 1 h UTC, le podium du T4 2026 est présent, daté `2027-01-01T00:00:00Z`.
-- [ ] **Avant le déploiement en production** : `SELECT count(*) FROM kicker_matches WHERE created_at IS NULL` doit renvoyer 0.
+- [ ] **Production**, si la feature est déployée avant : le 1er janvier 2027 après 1 h UTC, le podium du T4 2026 est
+      présent, daté `2027-01-01T00:00:00Z`, et son champion a aussi avancé le top 2 et le top 3.
+- [ ] **Avant le déploiement en production** : `SELECT count(*) FROM kicker_matches WHERE created_at IS NULL` doit
+      renvoyer 0.
 - [ ] **CI** de la PR verte.
+- [ ] **Build local** des autres checkouts : `./mvnw clean` après avoir récupéré la branche, sinon les `.class` des
+      anciennes règles restent dans `target/` et l'application ne démarre pas (journal, décision de la tâche 9).
 
 ## Dette et documentation
 
-- **Ajouté à `docs/tech-debt.md`** :
-    - P1 : le compteur d'utilisation d'un code d'accès n'est jamais écrit (bug existant, constaté en conditions
-      réelles). Le test d'intégration de `createMatchWithCode` (constat de revue 1) est ajouté à son action.
-    - P3 : l'écart entre `WINS` et les victoires de la fiche pour un score hors règle (constat de revue 3), ajouté à
-      la ligne de `KickerMatchRequestDTO`.
-- **Retiré de `docs/tech-debt.md`** : déjà fait pendant l'implémentation (création hors façade, `@EnableScheduling` sans tâche).
-- **Doc mise à jour** : rien à compléter ; aucun fichier de `docs/` du diff ne dépasse 200 lignes.
+- **Ajouté à `docs/tech-debt.md`** : P3, la branche « sans transaction » inatteignable de la façade (constat de
+  revue 1). Aucun commentaire `shortcut:` dans le code. Les écarts acceptés du brief et du plan y sont déjà (fuseau
+  de la frontière de saison P1, `400` par un handler ciblé P2, noms `Kicker` et façade P3), comme les constats de la
+  première vérification (compteur du code d'accès P1, `WINS` et score hors règle P3).
+- **Retiré de `docs/tech-debt.md`** : rien de plus que pendant l'implémentation.
+- **Doc mise à jour** : `docs/process/add-an-achievement.md` nomme les deux requêtes d'historique à modifier
+  ensemble (constat de revue 3). Aucun fichier de `docs/` du diff ne dépasse 200 lignes (le plus long :
+  `docs/conventions/api-design.md`, 160 lignes).
 
 **Données de test en local**, dans le projet Docker `hubscore-feat-achievement` (`make rebuild` les efface) :
 
-- le match `39c07be1-2e2b-40e1-9538-77deebbea322` (Niki Lauda 10 – 5 Colin Dalaska), créé puis supprimé ;
-- les 7 lignes de succès à 0 de Colin Dalaska, qui restent.
-
-Deux sessions ont aussi été ouvertes sur l'identity server local (admin et user du seed). Leurs jetons expirent
-après 10 minutes.
+- la base d'hier, qui contenait les anciens codes, a été effacée par le `make rebuild` prévu au critère ;
+- le match `08da29fd-e33c-462a-b64c-f26513eeca9e` (Niki Lauda 10 – 5 Colin Dalaska), créé par code d'accès et gardé.

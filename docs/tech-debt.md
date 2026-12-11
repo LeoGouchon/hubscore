@@ -72,6 +72,7 @@ nettoyage.
 | Propriété `cookie.secure` sans usage | `config/application.example.yml` | Supprimer |
 | `PlayerResponseDTO` échappe les noms avec un utilitaire de Tomcat dans un seul constructeur | `player_service/dto/PlayerResponseDTO.java` | Supprimer l'échappement (rôle du client) |
 | `KickerMatchRequestDTO` : getters inutiles, exemple de score `11` et mention de `pointHistory` obsolètes. Le score n'est pas validé : pour un score hors règle (11-7), la fiche joueur (`player_score = 10`) et le succès `WINS` (`PlayedMatch.won()`, score supérieur à l'adversaire) ne comptent pas les mêmes victoires | `kicker_match_service/dto/KickerMatchRequestDTO.java` | `record` validé (score à 10) |
+| Branche inatteignable : `evaluatePlayersAfterCommit` évalue les succès tout de suite si aucune transaction n'est active, ce qui n'arrive jamais (`handleMatchCreated` est `@Transactional` et appelée par son proxy) ; elle n'est utilisée que par deux tests unitaires (revue des succès) | `kicker_match_service/service/impl/KickerEloRecalculationServiceDefault.java` | Enregistrer la synchronisation sans condition ; supprimer `should_evaluate_players_immediately_when_no_transaction_is_active`, faire passer l'autre test par une transaction simulée |
 | `package.json` avec description et script `test` factices (sert seulement à semantic-release) | `package.json` | Nettoyer |
 | Pas d'index sur `player_id` dans `kicker_elo` et `kicker_elo_seasonal` (création d'un match, liste des matchs) | migrations `V7`, `V10` | Migration d'index dans une PR dédiée |
 
