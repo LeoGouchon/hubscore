@@ -3,6 +3,9 @@
 - **Statut** : validé (cycle des statuts : `specs/README.md`)
 - **Branche** : `feat/achievement`
 - **Date** : 2026-12-09 (premier cadrage validé le 2026-11-30, repris avec les personas : `cadrage/tours.md`)
+- **Révision** : 2026-12-11, PO seul, après la vérification : le vice-champion et le troisième de saison deviennent
+  le **top 2** et le **top 3 de saison** (finir 2e ou mieux, 3e ou mieux), avec des seuils relevés. Voir
+  « Décisions ».
 
 ## Besoin
 
@@ -58,11 +61,13 @@ leurs dates et sa progression vers le seuil suivant, et quand ajouter un succès
    d'accès) apparaisse aussitôt.
 4. En tant que champion d'une saison, je veux recevoir mon succès dès le début de la saison suivante (au plus une
    heure après la frontière), même si personne n'a encore joué ; il est daté de la frontière.
-5. En tant que joueur ancien, je veux retrouver dès la mise en production les succès mérités par mon historique,
+5. En tant que joueur qui finit une saison dans le top 2 ou le top 3, je veux que cette saison compte même si je l'ai
+   gagnée, afin que chaque bonne saison fasse avancer tous les succès de saison qu'elle mérite.
+6. En tant que joueur ancien, je veux retrouver dès la mise en production les succès mérités par mon historique,
    datés du moment où je les ai obtenus.
-6. En tant que visiteur, connecté ou non, je veux voir les succès de n'importe quel joueur, afin de comparer les
+7. En tant que visiteur, connecté ou non, je veux voir les succès de n'importe quel joueur, afin de comparer les
    parcours.
-7. En tant qu'admin, je veux qu'une suppression de match laisse des succès justes pour tous les joueurs, y compris
+8. En tant qu'admin, je veux qu'une suppression de match laisse des succès justes pour tous les joueurs, y compris
    ceux qui n'étaient pas dans ce match, sans attendre un déploiement.
 
 ## Données et contrats
@@ -77,8 +82,11 @@ production, réajustables par un déploiement) :
 | `DISTINCT_PARTNERS` | Partenaires différents | partenaires distincts | 3, 5, 10, 15, 20, 30 |
 | `ELO_PEAK` | Sommet d'ELO | sommet d'ELO | 1550, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500 |
 | `SEASON_CHAMPION` | Champion de saison | saisons terminées à la 1re place | 1, 2, 3, 5, 8 |
-| `SEASON_RUNNER_UP` | Vice-champion | saisons terminées à la 2e place | 1, 2, 3, 5, 8 |
-| `SEASON_THIRD` | Troisième de saison | saisons terminées à la 3e place | 1, 2, 3, 5, 8 |
+| `SEASON_TOP_TWO` | Top 2 de saison | saisons terminées à la 2e place ou mieux | 1, 3, 5, 8, 12 |
+| `SEASON_TOP_THREE` | Top 3 de saison | saisons terminées à la 3e place ou mieux | 1, 3, 5, 10, 15 |
+
+Les codes `SEASON_RUNNER_UP` et `SEASON_THIRD` du premier cadrage n'existent plus (révision du 2026-12-11). Ils
+n'ont jamais été en production et kicker-app n'a encore aucun code pour les succès : le renommage ne casse rien.
 
 **Endpoint** (à créer, contrat convenu pour kicker-app, qui n'a encore aucun code pour les succès) :
 `GET /api/v1/kicker/players/{playerId}/achievements`, public, sans pagination (le catalogue grandit par déploiement,
@@ -141,6 +149,11 @@ ni valeur saisie ; le statut ne change pas.
     - même calcul que le classement de saison affiché : joueurs avec au moins 10 matchs dans la saison, triés par
       ELO saisonnier de fin de saison ; des ex æquo partagent la place et les places suivantes sont sautées (1, 1, 3 :
       deux champions, pas de vice-champion ; 1, 2, 2, 4 : deux vice-champions, pas de troisième) ;
+    - **champion de saison** : place 1 ; **top 2 de saison** : place 1 ou 2 ; **top 3 de saison** : place 1, 2 ou 3.
+      Une même saison fait donc avancer plusieurs succès : un champion avance les trois, un vice-champion le top 2
+      et le top 3, un troisième le top 3 seul. Avec les ex æquo : 1, 1, 3 → les deux champions comptent pour les
+      trois succès, le 3e pour le top 3 seul ; 1, 2, 2, 4 → le champion et les deux 2es comptent pour le top 2 et le
+      top 3, le 4e pour rien ;
     - moins de 3 joueurs classés : seules les places existantes sont attribuées ; saison sans joueur classé : rien ;
     - la saison en cours ne compte jamais ; une saison terminée compte dès la frontière du calcul de saison, qui est
       aussi la date d'obtention. À cause de la dette de fuseau connue (`docs/tech-debt.md`), cette frontière tombe
@@ -148,8 +161,9 @@ ni valeur saisie ; le statut ne change pas.
       match enregistré juste après minuit à Paris compte encore pour la saison qui se termine, comme dans le
       classement affiché. Le passage horaire juge la fin de saison avec cette même frontière ; quand la dette sera
       corrigée, elle passera d'elle-même à 0 h `Europe/Paris` ;
-    - la valeur est le nombre de saisons terminées à cette place : un 4e titre fait passer la valeur de 3 à 4 sans
-      nouveau niveau.
+    - la valeur est le nombre de saisons terminées à cette place ou mieux : un 4e titre fait passer la valeur du
+      champion de 3 à 4 sans nouveau niveau. Le niveau n du top 2 (ou du top 3) est daté de la fin de la saison qui
+      apporte la valeur égale à son seuil.
 - **Plusieurs niveaux à la fois** (rattrapage, gros écart d'ELO) : chaque niveau garde sa propre date.
 - **Niveau maximal atteint** : tous les niveaux sont datés ; la valeur continue de croître.
 - **Jouer ne retire jamais un succès** : une série finie, un ELO qui redescend, une saison passée, un joueur devenu
@@ -201,7 +215,9 @@ Selon la règle du profil, avec ces précisions :
 
 - un test unitaire par règle de succès, avec les cas limites ci-dessus (seuil exact, plusieurs niveaux d'un coup,
   ex æquo, moins de 3 classés, saison sans classé, joueur à 9 matchs dans la saison, saison en cours exclue, ELO
-  avant le 10e match ignoré, 1 contre 1 sans partenaire, 4e titre sans nouveau niveau) ;
+  avant le 10e match ignoré, 1 contre 1 sans partenaire, 4e titre sans nouveau niveau) ; pour le top 2 et le top 3 :
+  un champion compte pour les deux, un vice-champion pour les deux, un troisième pour le top 3 seul, ex æquo 1, 1, 3
+  et 1, 2, 2, 4, seuils relevés (valeur 2 → niveau 1, valeur 3 → niveau 2) ;
 - la fin de saison et la tâche horaire se testent avec une horloge fixée ; les tests de frontière ne supposent pas le
   fuseau de la machine (Paris en local, UTC en CI et en production) ;
 - un test unitaire du service d'évaluation : ajout, retrait, dates et valeur actuelle recalculées, idempotence,
@@ -244,10 +260,22 @@ Selon la règle du profil, avec ces précisions :
 - [ ] À la fin d'une saison, son podium (ex æquo compris) obtient son succès au plus une heure après la frontière,
       daté de la frontière ; la saison en cours n'est jamais comptée : prouvé par les tests à horloge fixée et le
       test qui compare la règle au classement affiché ; en conditions réelles, après `make rebuild`, podiums du seed
-      comparés à `GET /api/v1/kicker/stats/season/{year}/{quarter}` (T1 2026 un seul classé, T2 et T3 podium
-      complet, rien pour le T4 en cours, dates au 1er jour du trimestre suivant à `00:00:00Z`) ; checklist de
-      l'utilisateur : en production, podium du T4 2026 présent le 1er janvier 2027 après 1 h UTC, si la feature est
-      déployée avant ; moyens : Docker, accès à la production pour la checklist.
+      comparés à `GET /api/v1/kicker/stats/season/{year}/{quarter}` (T1 2026 aucun classé, relevé corrigé par la
+      vérification ; T2 et T3 podium complet, rien pour le T4 en cours, dates au 1er jour du trimestre suivant à
+      `00:00:00Z`) ; checklist de l'utilisateur : en production, podium du T4 2026 présent le 1er janvier 2027 après
+      1 h UTC, si la feature est déployée avant ; moyens : Docker, accès à la production pour la checklist.
+- [ ] Le top 2 et le top 3 de saison comptent les saisons terminées à la place 2 ou mieux, 3 ou mieux, ex æquo
+      compris, avec les seuils 1, 3, 5, 8, 12 et 1, 3, 5, 10, 15 : prouvé par les tests de règle (cas limites de la
+      section Tests) ; en conditions réelles, après `make rebuild`, `GET` des joueurs des podiums du seed (T2 2026
+      Hamilton, Zidane, Rabiot ; T3 2026 Zidane, Sarkozy, Hamilton et Rabiot ex æquo 3e) : top 2 → Hamilton 1,
+      Zidane 2, Sarkozy 1, Rabiot 0 ; top 3 → Hamilton 2, Zidane 2, Rabiot 2, Sarkozy 1 ; tous au niveau 1 si la
+      valeur est 1 ou 2, daté de la fin de leur première saison comptée (`2026-07-01T00:00:00Z` ou
+      `2026-10-01T00:00:00Z`) ; moyens : Docker, aucun jeton.
+- [ ] Après la révision, plus aucune trace des anciens codes : la réponse de l'endpoint ne contient ni
+      `SEASON_RUNNER_UP` ni `SEASON_THIRD`, et le rattrapage au démarrage retire leurs lignes d'une base qui les
+      contenait (celle de `make dev` avant la révision) : prouvé par le test du service (code retiré du catalogue),
+      puis en conditions réelles par un redémarrage de l'API sur la base existante et une requête en base ; moyens :
+      Docker.
 - [ ] Le Sommet d'ELO ignore l'ELO des 9 premiers matchs : prouvé par test unitaire, et par le `GET` de Niki Lauda
       avant (`null`) et après son 10e match (valeur) ; moyens : aucun jeton.
 - [ ] Au déploiement, l'historique produit les succès mérités avec leurs dates historiques ; un second rattrapage ne
@@ -312,6 +340,16 @@ Selon la règle du profil, avec ces précisions :
 - Un seul endpoint public par joueur, qui renvoie tout le catalogue ; libellés et icônes côté kicker-app.
 - Cette branche dépasse ~400 lignes : accepté, elle pose la structure des succès suivants.
 - Seuils provisoires, réajustables par déploiement.
+- **Révision du 2026-12-11** (PO seul, après une vérification validée) :
+    - le vice-champion (`SEASON_RUNNER_UP`) et le troisième de saison (`SEASON_THIRD`) deviennent le **top 2 de
+      saison** (`SEASON_TOP_TWO`, 2e place ou mieux) et le **top 3 de saison** (`SEASON_TOP_THREE`, 3e place ou
+      mieux) ; le champion de saison ne change pas. Les codes sont renommés plutôt que gardés, pour que le code dise
+      la règle ; « podium de saison » n'est pas repris comme nom de succès, il désigne déjà les trois places ;
+    - seuils relevés, la valeur montant plus vite qu'à place exacte : top 2 `1, 3, 5, 8, 12`, top 3
+      `1, 3, 5, 10, 15` ; le premier passage dans le top reste récompensé ;
+    - changement mené sur cette branche, feature rouverte, plutôt que dans une feature après le merge : rien n'est en
+      production ni poussé, et kicker-app n'a pas commencé ; plus tard, le renommage aurait été une rupture de
+      contrat.
 
 ## Glossaire
 
@@ -320,3 +358,6 @@ Selon la règle du profil, avec ces précisions :
 - Modifiés pendant cette reprise : **Succès** (retiré seulement s'il n'est plus mérité, après une correction de
   l'historique ou un changement du catalogue), **Niveau de succès** (défini sans « palier », 0 si aucun), **Podium de
   saison** (**troisième de saison** ajouté).
+- Révision du 2026-12-11 : **Top 2 de saison** et **top 3 de saison** ajoutés ; **Podium de saison** ne porte plus
+  que le code du champion : vice-champion et troisième de saison restent des places, plus des succès. kicker-app, qui
+  n'a pas encore ces termes, les reprendra dans sa feature des succès.

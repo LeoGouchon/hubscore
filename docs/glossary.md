@@ -112,10 +112,15 @@ _À éviter_ : ranking, rang.
 La part de matchs gagnés parmi les matchs joués.
 _À éviter_ : ratio (libellé actuel de certaines colonnes de kicker-app), pourcentage victoire.
 
-**Podium de saison** (`SEASON_CHAMPION`, `SEASON_RUNNER_UP`, `SEASON_THIRD`) :
-Les joueurs classés 1er (**champion de saison**), 2e (**vice-champion**) et 3e (**troisième de saison**) au
-classement d'une saison terminée.
+**Podium de saison** :
+Les joueurs classés 1er (**champion de saison**, `SEASON_CHAMPION`), 2e (**vice-champion**) et 3e (**troisième de
+saison**) au classement d'une saison terminée.
 Des joueurs ex æquo partagent la même place.
+
+**Top 2 de saison**, **top 3 de saison** (`SEASON_TOP_TWO`, `SEASON_TOP_THREE`) :
+Finir une saison terminée à la 2e place ou mieux (top 2), à la 3e place ou mieux (top 3) : un champion de saison est
+aussi dans le top 2 et le top 3.
+_À éviter_ : vice-champion et troisième de saison pour parler de ces succès (ce sont des places, pas des succès).
 
 **Sommet d'ELO** (`ELO_PEAK`) :
 L'ELO global le plus haut atteint par un joueur, compté à partir de son 10e match.
