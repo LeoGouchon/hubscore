@@ -1,7 +1,8 @@
 # Journal d'exécution : Succès
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
-- **Révision** : rouvert le 2026-12-13 par la révision du brief (part des joueurs par niveau) : tâches du plan révisé à faire.
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
+- **Révision** : rouvert le 2026-12-13 par la révision du brief (part des joueurs par niveau) : tâche 10 faite le
+  2026-12-13.
 - **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : tâche 9 faite le
   2026-12-11.
 - **Plan** : [2-plan.md](2-plan.md)
@@ -94,7 +95,7 @@ Chaque commentaire `shortcut:` laissé dans le code :
 
 ## Bilan
 
-**Construit** (9 tâches, 9 commits, 181 tests verts dont les tests PostgreSQL) :
+**Construit** (10 tâches, 10 commits, 188 tests verts dont les tests PostgreSQL) :
 
 - 7 succès sous forme de règles du code, dans un catalogue ordonné et vérifié au démarrage. Leurs niveaux datés et
   leur valeur actuelle sont en base (`V21`), alignés sur l'historique par `KickerAchievementEvaluationService`.
@@ -102,6 +103,10 @@ Chaque commentaire `shortcut:` laissé dans le code :
   (seuils 1, 3, 5, 8, 12) et `SEASON_TOP_THREE` (1, 3, 5, 10, 15) remplacent `SEASON_RUNNER_UP` et `SEASON_THIRD`.
   Un champion avance donc les trois succès de saison. Ni migration, ni changement de l'évaluation, du passage horaire
   ou de l'endpoint.
+- Révision du 2026-12-13 (tâche 10) : chaque niveau de la réponse porte `unlockedRatio`, la part des joueurs avec au
+  moins un match qui l'ont obtenu, entre 0 et 1, non arrondie, `0` si personne ne l'a ou si aucun joueur n'a de match.
+  Elle est calculée à la lecture par deux comptages JPQL ; ni migration, ni changement de l'évaluation, de la sécurité
+  ou des statuts. Le champ est ajouté : le contrat existant ne change pas.
 - Toute écriture de match passe par la façade :
     - une création évalue les joueurs du match après le commit ;
     - une suppression ou un recalcul réévalue tous les joueurs dans sa transaction ;
@@ -109,7 +114,16 @@ Chaque commentaire `shortcut:` laissé dans le code :
 - Nouvel endpoint public `GET /api/v1/kicker/players/{playerId}/achievements`. Il ajoute deux réponses d'erreur :
   `PlayerNotFoundException` → `404`, et un paramètre mal typé → `400` avec un message générique.
 
-**À regarder en priorité à la nouvelle vérification** (révision) :
+**À regarder en priorité à la nouvelle vérification** (révision du 2026-12-13) :
+
+1. **Reconstruire seulement l'API**, sans effacer la base de dev : `docker compose -p hubscore-feat-achievement up -d
+   --build backend` (pas de `make rebuild`, `make clean` ni `down -v`).
+2. **Parts réelles** : `GET` du joueur `962948a8-608e-4854-bacb-38bce5b51811` et d'un joueur sans match (Elise
+   Belleplace), comparés à un comptage SQL sur la base (relevé du 2026-12-13 : 28 joueurs avec match, `WINS` niveau 1
+   à 17 joueurs). Les deux joueurs doivent avoir les mêmes parts.
+3. **JSON** : `unlockedRatio` présent sur chaque niveau, `0.0` et jamais `null` pour un niveau que personne n'a.
+
+Points de la révision du 2026-12-11 (constats dans [4-verification.md](4-verification.md)) :
 
 1. **Retrait des anciens codes sur la base de `make dev` existante**, **sans `make rebuild`** : avant le redémarrage,
    elle contient 28 lignes `SEASON_RUNNER_UP` et 28 `SEASON_THIRD`, relevées le 2026-12-11. Il faut redémarrer l'API
