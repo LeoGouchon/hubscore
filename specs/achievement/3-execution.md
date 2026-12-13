@@ -35,6 +35,10 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   Vérification : `grep` des anciens noms → seulement `should_remove_former_season_codes_when_elo_is_recalculated` ;
   `./mvnw -B clean test` (Docker démarré) → `BUILD SUCCESS`, 181 tests, 0 échec, 0 erreur, 0 ignoré ; base de
   `make dev` non touchée.
+- **Tâche 10** : faite. Commit `feat(kicker): add share of players to each achievement level`. Vérification :
+  `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 188 tests, 0 échec, 0 erreur, 0 ignoré ; les deux requêtes
+  JPQL tournent sur PostgreSQL (`KickerEloRepositoryTests`, `KickerPlayerAchievementRepositoryTests`) ; base de dev
+  non touchée.
 
 ## Décisions
 
@@ -76,6 +80,11 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
       appellent l'ancien constructeur et le contexte ne démarre pas : 17 erreurs dans les 4 classes de tests qui
       démarrent l'application. La CI part d'un checkout neuf. L'image Docker fait `mvn clean package` : `make dev`
       n'est pas concerné. En local, il faut un `clean` après avoir récupéré ce commit.
+- **Tâche 10** : le test de bout en bout lit la réponse par une méthode `achievementsFromEndpoint` (succès rangés
+  par code), appelée pour D puis pour A ; le test existant de la règle de test garde sa lecture en ligne. Dans le
+  test du service, les deux comptages sont simulés dans le `setUp` (4 joueurs, `MATCHES_PLAYED` niveau 1 à 2
+  joueurs) : `verifyNoInteractions` reste vrai pour le joueur inconnu, Mockito ne compte pas les appels de
+  simulation. Rien d'autre ne s'écarte du plan.
 
 ## Raccourcis
 

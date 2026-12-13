@@ -237,9 +237,35 @@ class KickerMatchServiceDefaultAchievementTests {
                 """, A)).isEqualTo(1);
     }
 
+    // A, B and C have a match, D has none: D counts for no level but sees the same shares as A.
+    @Test
+    void should_return_share_of_players_with_match_for_each_level() throws Exception {
+        matchService.createMatch(A, null, B, null, 10, 5, null);
+        matchService.createMatch(A, null, B, null, 10, 5, null);
+        matchService.createMatch(A, null, C, null, 10, 5, null);
+
+        for (UUID player : List.of(D, A)) {
+            Map<String, KickerAchievementResponseDTO> achievements = achievementsFromEndpoint(player);
+            assertThat(achievements.get(SwitchableTestAchievementRule.CODE).levels())
+                    .extracting(KickerAchievementLevelResponseDTO::unlockedRatio)
+                    .containsExactly(1.0, 2d / 3);
+            assertThat(achievements.get("MATCHES_PLAYED").levels().get(0).unlockedRatio()).isZero();
+        }
+    }
+
     private Map<String, KickerPlayerAchievements> achievementsOf(UUID player) {
         return achievementRepository.findAllByPlayerIdIn(List.of(player)).stream()
                 .collect(Collectors.toMap(KickerPlayerAchievements::getAchievementCode, Function.identity()));
+    }
+
+    private Map<String, KickerAchievementResponseDTO> achievementsFromEndpoint(UUID player) throws Exception {
+        String body = mockMvc.perform(get("/api/v1/kicker/players/{playerId}/achievements", player))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<KickerAchievementResponseDTO> achievements = objectMapper.readValue(body, new TypeReference<>() {
+        });
+        return achievements.stream()
+                .collect(Collectors.toMap(KickerAchievementResponseDTO::code, Function.identity()));
     }
 
     private Instant createdAt(KickerMatches match) {

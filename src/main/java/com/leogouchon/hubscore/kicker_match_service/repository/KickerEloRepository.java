@@ -80,6 +80,10 @@ public interface KickerEloRepository extends JpaRepository<KickerElo, KickerEloI
             """)
     List<PlayerMatchHistoryProjection> findAllMatchHistory();
 
+    // Players with at least one match, read from the same rows as the achievement history.
+    @Query("SELECT COUNT(DISTINCT ke.id.playerId) FROM KickerElo ke")
+    long countPlayersWithMatch();
+
     @Query(value = """
             SELECT
                 target.match_id AS matchId,

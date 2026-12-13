@@ -8,7 +8,8 @@ Comment les succès d'un joueur sont mesurés sur son historique, enregistrés a
 
 - `kicker_match_service/service/achievement/` : contrat `AchievementRule`, catalogue `AchievementCatalog`, types de
   l'historique (`PlayerHistory`, `PlayedMatch`, `PodiumFinish`), progression (`AchievementProgress`,
-  `AchievementStep`) et une classe `<Succès>AchievementRule` par succès.
+  `AchievementStep`), part des joueurs par niveau (`AchievementUnlockRatios`) et une classe
+  `<Succès>AchievementRule` par succès.
 - `kicker_match_service/service/impl/KickerAchievementEvaluationServiceDefault.java` : évaluer et aligner la base.
 - `kicker_match_service/service/impl/KickerEloRecalculationServiceDefault.java` : la façade qui déclenche
   l'évaluation à chaque écriture de match.
@@ -133,9 +134,9 @@ recalcule rien et n'écrit rien : elle renvoie **tout le catalogue**, dans son o
     "level": 2,
     "currentValue": 37,
     "levels": [
-      { "level": 1, "threshold": 10, "unlockedAt": "2025-03-04T12:31:00Z" },
-      { "level": 2, "threshold": 25, "unlockedAt": "2025-06-18T17:02:00Z" },
-      { "level": 3, "threshold": 50, "unlockedAt": null }
+      { "level": 1, "threshold": 10, "unlockedAt": "2025-03-04T12:31:00Z", "unlockedRatio": 0.6071428571428571 },
+      { "level": 2, "threshold": 25, "unlockedAt": "2025-06-18T17:02:00Z", "unlockedRatio": 0.42857142857142855 },
+      { "level": 3, "threshold": 50, "unlockedAt": null, "unlockedRatio": 0.35714285714285715 }
     ]
   }
 ]
@@ -143,6 +144,12 @@ recalcule rien et n'écrit rien : elle renvoie **tout le catalogue**, dans son o
 
 - `level` : plus haut niveau obtenu, `0` si aucun ; `levels` : tous les niveaux, avec leur seuil et leur date
   (`null` si non obtenu), construits par `KickerAchievementResponseDTO.of`.
+- `unlockedRatio` : **part des joueurs** qui ont obtenu le niveau, parmi les joueurs qui ont au moins un match (tout
+  l'historique, actifs ou non, toutes teams), entre `0` et `1`, non arrondie : kicker-app la formate. Elle vaut `0`
+  si personne n'a le niveau ou si aucun joueur n'a de match, et ne dépend pas du joueur consulté. Elle se calcule à
+  chaque lecture, sans rien stocker, par deux comptages : `KickerEloRepository.countPlayersWithMatch` (les joueurs
+  de `kicker_elo`, la source de l'historique des succès : la part ne dépasse donc jamais `1`) et
+  `KickerPlayerAchievementRepository.countUnlockedPlayersByCodeAndLevel` ; `AchievementUnlockRatios` fait la division.
 - **Joueur sans agrégat** pour un succès (aucun match depuis l'ajout de la règle, ou aucun match du tout) : le succès
   est quand même renvoyé, niveau `0`, avec la valeur d'un historique vide (`0`, ou `null` pour le Sommet d'ELO).
 - Joueur inconnu : `404` `"Player not found"` ; identifiant mal formé : `400`

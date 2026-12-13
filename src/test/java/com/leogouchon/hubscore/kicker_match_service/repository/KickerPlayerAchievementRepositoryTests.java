@@ -1,6 +1,7 @@
 package com.leogouchon.hubscore.kicker_match_service.repository;
 
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerPlayerAchievements;
+import com.leogouchon.hubscore.kicker_match_service.repository.projection.AchievementLevelUnlockCountProjection;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 // Ignore a local ./config/application.yml (dev profile, seed data) so the test runs as in CI.
 @DataJpaTest(properties = "spring.config.location=classpath:/")
@@ -93,6 +95,33 @@ class KickerPlayerAchievementRepositoryTests {
                 .isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM kicker_player_achievement_levels", Integer.class))
                 .isZero();
+    }
+
+    @Test
+    void should_count_players_by_code_and_level() {
+        UUID first = insertPlayer();
+        UUID second = insertPlayer();
+        UUID third = insertPlayer();
+        KickerPlayerAchievements firstWins = new KickerPlayerAchievements(first, "WINS");
+        firstWins.applyEvaluation(37, Map.of(1, FIRST, 2, SECOND));
+        KickerPlayerAchievements secondWins = new KickerPlayerAchievements(second, "WINS");
+        secondWins.applyEvaluation(12, Map.of(1, FIRST));
+        KickerPlayerAchievements secondEloPeak = new KickerPlayerAchievements(second, "ELO_PEAK");
+        secondEloPeak.applyEvaluation(null, Map.of());
+        KickerPlayerAchievements thirdMatchesPlayed = new KickerPlayerAchievements(third, "MATCHES_PLAYED");
+        thirdMatchesPlayed.applyEvaluation(10, Map.of(1, SECOND));
+        repository.saveAllAndFlush(List.of(firstWins, secondWins, secondEloPeak, thirdMatchesPlayed));
+
+        List<AchievementLevelUnlockCountProjection> counts = repository.countUnlockedPlayersByCodeAndLevel();
+
+        assertThat(counts)
+                .extracting(AchievementLevelUnlockCountProjection::getAchievementCode,
+                        AchievementLevelUnlockCountProjection::getLevel,
+                        AchievementLevelUnlockCountProjection::getPlayerCount)
+                .containsExactlyInAnyOrder(
+                        tuple("WINS", 1, 2L),
+                        tuple("WINS", 2, 1L),
+                        tuple("MATCHES_PLAYED", 1, 1L));
     }
 
     private UUID insertPlayer() {

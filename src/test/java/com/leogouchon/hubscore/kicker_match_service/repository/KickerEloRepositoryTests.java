@@ -109,4 +109,11 @@ class KickerEloRepositoryTests {
         assertThat(history).extracting(PlayerMatchHistoryProjection::getMatchId)
                 .containsExactly(doubles, doubles, doubles, doubles, singles, singles);
     }
+
+    @Test
+    void should_count_players_with_at_least_one_match() {
+        insertPlayer(jdbcTemplate, UUID.randomUUID());
+
+        assertThat(repository.countPlayersWithMatch()).isEqualTo(4);
+    }
 }

@@ -52,7 +52,8 @@ class KickerAchievementControllerTests {
     void should_return_achievements_without_token() throws Exception {
         KickerAchievementResponseDTO wins = KickerAchievementResponseDTO.of("WINS",
                 List.of(10, 25, 50, 100, 250, 500, 1000), 37,
-                Map.of(1, Instant.parse("2025-03-04T12:31:00Z"), 2, Instant.parse("2025-06-20T18:02:00Z")));
+                Map.of(1, Instant.parse("2025-03-04T12:31:00Z"), 2, Instant.parse("2025-06-20T18:02:00Z")),
+                level -> level == 1 ? 0.5 : 0);
         when(achievementService.getPlayerAchievements(PLAYER_ID)).thenReturn(List.of(wins));
 
         mockMvc.perform(get("/api/v1/kicker/players/{playerId}/achievements", PLAYER_ID))
@@ -64,7 +65,9 @@ class KickerAchievementControllerTests {
                 .andExpect(jsonPath("$[0].levels[0].level").value(1))
                 .andExpect(jsonPath("$[0].levels[0].threshold").value(10))
                 .andExpect(jsonPath("$[0].levels[0].unlockedAt").value("2025-03-04T12:31:00Z"))
-                .andExpect(jsonPath("$[0].levels[2].unlockedAt").value(nullValue()));
+                .andExpect(jsonPath("$[0].levels[0].unlockedRatio").value(0.5))
+                .andExpect(jsonPath("$[0].levels[2].unlockedAt").value(nullValue()))
+                .andExpect(jsonPath("$[0].levels[2].unlockedRatio").value(0.0));
     }
 
     @Test
