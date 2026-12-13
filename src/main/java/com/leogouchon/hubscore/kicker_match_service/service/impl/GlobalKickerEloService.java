@@ -13,6 +13,7 @@ import com.leogouchon.hubscore.player_service.repository.PlayerKickerInformation
 import com.leogouchon.hubscore.player_service.service.PlayerService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,8 @@ import java.util.stream.Stream;
 
 @Service
 @Qualifier("globalEloService")
+// Global first, as at match creation: the seasonal service clears the persistence context.
+@Order(1)
 public class GlobalKickerEloService implements KickerEloService {
     private final KickerEloRepository kickerEloRepository;
     private final PlayerKickerInformationsRepository playerKickerInformationsRepository;

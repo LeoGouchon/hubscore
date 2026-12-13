@@ -5,6 +5,7 @@ import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloReposito
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloSeasonalRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchRepository;
 import com.leogouchon.hubscore.kicker_match_service.service.impl.KickerMatchServiceDefault;
+import com.leogouchon.hubscore.player_service.entity.Players;
 import com.leogouchon.hubscore.player_service.service.PlayerService;
 import com.leogouchon.hubscore.testutil.TestKickerMatches;
 import com.leogouchon.hubscore.testutil.TestPlayers;
@@ -16,6 +17,7 @@ import org.mockito.InOrder;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -24,25 +26,41 @@ class KickerMatchServiceDefaultTests {
     private static final UUID MATCH_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     private KickerMatchRepository matchRepository;
+    private PlayerService playerService;
     private KickerEloRecalculationService eloRecalculationService;
     private KickerMatchServiceDefault service;
 
     @BeforeEach
     void setUp() {
         matchRepository = mock(KickerMatchRepository.class);
+        playerService = mock(PlayerService.class);
         eloRecalculationService = mock(KickerEloRecalculationService.class);
         service = new KickerMatchServiceDefault(
                 matchRepository,
                 mock(KickerEloRepository.class),
                 mock(KickerEloSeasonalRepository.class),
-                mock(PlayerService.class),
-                mock(KickerEloService.class),
-                mock(KickerEloService.class),
-                mock(PlayerMatchFactsViewService.class),
+                playerService,
                 mock(EloCalculatorService.class),
                 mock(KickerMatchAccessCodeService.class),
                 eloRecalculationService
         );
+    }
+
+    @Test
+    void should_create_match_through_facade() {
+        Players alice = TestPlayers.alice(UUID.randomUUID());
+        Players bob = TestPlayers.bob(UUID.randomUUID());
+        when(playerService.getPlayer(alice.getId())).thenReturn(Optional.of(alice));
+        when(playerService.getPlayer(bob.getId())).thenReturn(Optional.of(bob));
+
+        KickerMatches match = service.createMatch(alice.getId(), null, bob.getId(), null, 10, 7, null);
+
+        assertThat(match.getPlayer1A()).isSameAs(alice);
+        assertThat(match.getPlayer1B()).isSameAs(bob);
+        InOrder inOrder = inOrder(matchRepository, eloRecalculationService);
+        inOrder.verify(matchRepository).save(match);
+        inOrder.verify(eloRecalculationService).handleMatchCreated(match);
+        verifyNoMoreInteractions(eloRecalculationService);
     }
 
     @Test

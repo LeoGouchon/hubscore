@@ -4,11 +4,13 @@ import com.leogouchon.hubscore.kicker_match_service.dto.EloHistoryDTO;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerElo;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerEloId;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.EloVisibilityProjection;
+import com.leogouchon.hubscore.kicker_match_service.repository.projection.PlayerMatchHistoryProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,6 +35,54 @@ public interface KickerEloRepository extends JpaRepository<KickerElo, KickerEloI
             WHERE ke.id.matchId IN :matchIds
             """)
     List<KickerElo> findAllByMatchIdIn(@Param("matchIds") List<UUID> matchIds);
+
+    // player2A and player2B are null in a singles match: LEFT JOIN keeps those matches.
+    @Query("""
+            SELECT ke.id.playerId AS playerId,
+                   m.id AS matchId,
+                   m.createdAt AS playedAt,
+                   m.scoreA AS scoreA,
+                   m.scoreB AS scoreB,
+                   p1a.id AS player1AId,
+                   p2a.id AS player2AId,
+                   p1b.id AS player1BId,
+                   p2b.id AS player2BId,
+                   ke.eloAfterMatch AS globalEloAfter
+            FROM KickerElo ke
+            JOIN ke.match m
+            JOIN m.player1A p1a
+            LEFT JOIN m.player2A p2a
+            JOIN m.player1B p1b
+            LEFT JOIN m.player2B p2b
+            WHERE ke.id.playerId IN :playerIds
+            ORDER BY m.createdAt, m.id
+            """)
+    List<PlayerMatchHistoryProjection> findMatchHistoryByPlayerIdIn(@Param("playerIds") Collection<UUID> playerIds);
+
+    @Query("""
+            SELECT ke.id.playerId AS playerId,
+                   m.id AS matchId,
+                   m.createdAt AS playedAt,
+                   m.scoreA AS scoreA,
+                   m.scoreB AS scoreB,
+                   p1a.id AS player1AId,
+                   p2a.id AS player2AId,
+                   p1b.id AS player1BId,
+                   p2b.id AS player2BId,
+                   ke.eloAfterMatch AS globalEloAfter
+            FROM KickerElo ke
+            JOIN ke.match m
+            JOIN m.player1A p1a
+            LEFT JOIN m.player2A p2a
+            JOIN m.player1B p1b
+            LEFT JOIN m.player2B p2b
+            ORDER BY m.createdAt, m.id
+            """)
+    List<PlayerMatchHistoryProjection> findAllMatchHistory();
+
+    // Players with at least one match, read from the same rows as the achievement history.
+    @Query("SELECT COUNT(DISTINCT ke.id.playerId) FROM KickerElo ke")
+    long countPlayersWithMatch();
 
     @Query(value = """
             SELECT

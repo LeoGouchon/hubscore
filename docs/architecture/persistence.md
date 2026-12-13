@@ -23,11 +23,14 @@ Le schéma PostgreSQL, sa gestion par Flyway, et les différentes façons dont l
 | `kicker_elo`                  | `KickerElo`                | ELO global par (match, joueur) : avant, après, variation           |
 | `kicker_elo_seasonal`         | `KickerEloSeasonal`        | idem pour l'ELO de la saison (année, trimestre)                    |
 | `kicker_match_access_codes`   | `KickerMatchAccessCode`    | codes d'accès pour créer un match sans compte                      |
+| `kicker_player_achievements`  | `KickerPlayerAchievements` | succès d'un joueur : code du succès, valeur actuelle, `@Version`   |
+| `kicker_player_achievement_levels` | (`@ElementCollection`) | niveaux obtenus d'un succès et leur date (`TIMESTAMP WITH TIME ZONE`) |
 | `mv_player_match_facts`       | (vue matérialisée)         | une ligne par joueur et par match : partenaire, adversaires, score |
 
 Les identifiants sont des UUID générés par Hibernate (`@GeneratedValue`). Les dates sont des colonnes `TIMESTAMP`
 sans fuseau, lues en `java.sql.Timestamp` : elles sont écrites dans le fuseau de la JVM (UTC dans le conteneur
-Docker). Dans le JSON, elles sortent en ISO 8601, sauf celles des codes d'accès, en millisecondes
+Docker). Seule exception, la date d'obtention d'un niveau de succès est un `TIMESTAMP WITH TIME ZONE` lu en `Instant`,
+comme le veut la convention. Dans le JSON, elles sortent en ISO 8601, sauf celles des codes d'accès, en millisecondes
 (`@JsonFormat(shape = NUMBER)`) ; la cible est dans [../conventions/api-design.md](../conventions/api-design.md#dates-et-enums).
 
 L'historique des migrations garde des traces du passé : tables squash renommées puis supprimées (V2, V20), tables

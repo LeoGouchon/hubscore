@@ -111,3 +111,37 @@ _À éviter_ : ranking, rang.
 **Taux de victoire** (`winRate`) :
 La part de matchs gagnés parmi les matchs joués.
 _À éviter_ : ratio (libellé actuel de certaines colonnes de kicker-app), pourcentage victoire.
+
+**Podium de saison** :
+Les joueurs classés 1er (**champion de saison**, `SEASON_CHAMPION`), 2e (**vice-champion**) et 3e (**troisième de
+saison**) au classement d'une saison terminée.
+Des joueurs ex æquo partagent la même place.
+
+**Top 2 de saison**, **top 3 de saison** (`SEASON_TOP_TWO`, `SEASON_TOP_THREE`) :
+Finir une saison terminée à la 2e place ou mieux (top 2), à la 3e place ou mieux (top 3) : un champion de saison est
+aussi dans le top 2 et le top 3.
+_À éviter_ : vice-champion et troisième de saison pour parler de ces succès (ce sont des places, pas des succès).
+
+**Sommet d'ELO** (`ELO_PEAK`) :
+L'ELO global le plus haut atteint par un joueur, compté à partir de son 10e match.
+_À éviter_ : ELO max, record.
+
+## Succès
+
+**Succès** (`Achievement`) :
+Un objectif chiffré qu'un joueur atteint par ses matchs, par exemple gagner des matchs ou finir sur le podium d'une
+saison. Les seuils sont des nombres fixes, jamais des pourcentages ; un succès est attribué automatiquement. Jouer ne
+fait jamais perdre un succès obtenu ; il n'est retiré que s'il n'est plus mérité, après une correction de l'historique
+(match supprimé, recalcul de l'ELO) ou un changement du catalogue au déploiement (seuil relevé, succès retiré).
+_À éviter_ : achievement (hors du code), trophée, badge.
+
+**Niveau de succès** (`level`) :
+Un niveau de succès correspond à un seuil fixe d'un succès (par exemple 10, puis 25 victoires). Le niveau de succès
+d'un joueur est le plus haut niveau dont il a atteint le seuil, 0 s'il n'en a atteint aucun.
+_À éviter_ : niveau (seul), réservé à un futur niveau de compte, sauf dans l'interface à l'intérieur de l'affichage
+d'un succès, où le contexte suffit (« Victoires, niveau 2 ») ; palier ; rang (c'est le classement).
+
+**Part des joueurs** (`unlockedRatio`) :
+La part des joueurs ayant joué au moins un match qui ont obtenu un niveau de succès donné, entre 0 et 1 (« 12 % des
+joueurs »). Un joueur sans match ne compte pas ; un joueur inactif compte.
+_À éviter_ : rareté (dans kicker-app, la couleur de rareté dépend du numéro du niveau), taux de déblocage.

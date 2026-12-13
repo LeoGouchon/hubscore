@@ -24,25 +24,17 @@ class KickerMatchServiceDefaultPublicCreateTests {
     @Test
     void should_create_match_with_code_and_mark_code_used() {
         KickerMatchRepository matchRepository = mock(KickerMatchRepository.class);
-        KickerEloRepository eloRepository = mock(KickerEloRepository.class);
-        KickerEloSeasonalRepository seasonalRepository = mock(KickerEloSeasonalRepository.class);
         PlayerService playerService = mock(PlayerService.class);
-        KickerEloService eloService = mock(KickerEloService.class);
-        KickerEloService seasonalService = mock(KickerEloService.class);
-        PlayerMatchFactsViewService playerMatchFactsViewService = mock(PlayerMatchFactsViewService.class);
-        EloCalculatorService eloCalculator = mock(EloCalculatorService.class);
         KickerMatchAccessCodeService accessCodeService = mock(KickerMatchAccessCodeService.class);
+        KickerEloRecalculationService eloRecalculationService = mock(KickerEloRecalculationService.class);
         KickerMatchServiceDefault service = new KickerMatchServiceDefault(
                 matchRepository,
-                eloRepository,
-                seasonalRepository,
+                mock(KickerEloRepository.class),
+                mock(KickerEloSeasonalRepository.class),
                 playerService,
-                eloService,
-                seasonalService,
-                playerMatchFactsViewService,
-                eloCalculator,
+                mock(EloCalculatorService.class),
                 accessCodeService,
-                mock(KickerEloRecalculationService.class)
+                eloRecalculationService
         );
 
         Players playerA = player(UUID.randomUUID());
@@ -62,8 +54,6 @@ class KickerMatchServiceDefaultPublicCreateTests {
         verify(accessCodeService).getActiveCodeForUse("public");
         verify(accessCodeService).markCodeUsed(accessCode);
         verify(matchRepository).save(match);
-        verify(eloService).calculateElo(match);
-        verify(seasonalService).calculateElo(match);
-        verify(playerMatchFactsViewService).refreshAfterCommit();
+        verify(eloRecalculationService).handleMatchCreated(match);
     }
 }

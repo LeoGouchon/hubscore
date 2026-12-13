@@ -22,5 +22,8 @@ sa place ici.
 - [elo-and-stats.md](elo-and-stats.md) : calcul de l'ELO global et saisonnier, recalcul, règle de visibilité,
   statistiques, codes d'accès.
   _À lire si_ : tu touches à la création ou suppression de match, à l'ELO, aux classements ou aux statistiques.
+- [achievements.md](achievements.md) : succès : catalogue et règles, stockage des niveaux datés, évaluation, ses
+  déclencheurs (création, correction, passage horaire, démarrage), verrou, fin de saison, rattrapage.
+  _À lire si_ : tu ajoutes ou modifies un succès, ou tu touches à une écriture de match ou au calcul des saisons.
 - [api.md](api.md) : liste des endpoints avec leurs droits, pagination, format d'erreur, OpenAPI.
   _À lire si_ : tu ajoutes ou modifies un endpoint, ou tu cherches le contrat d'un appel du front.
