@@ -1,6 +1,6 @@
 # Plan : Succès
 
-- **Statut** : brouillon (cycle des statuts : `specs/README.md`)
+- **Statut** : validé (cycle des statuts : `specs/README.md`)
 - **Révision** : rouvert le 2026-12-13 par la révision du brief (part des joueurs par niveau) : tâche 10 ajoutée.
 - **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : tâche 9 ajoutée. Les
   tâches 1 à 8, faites, restent écrites avec les anciens codes `SEASON_RUNNER_UP` et `SEASON_THIRD`, que la tâche 9
