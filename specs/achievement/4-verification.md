@@ -1,6 +1,7 @@
 # Rapport de vérification : Succès
 
-- **Statut** : validé (cycle des statuts : `specs/README.md`)
+- **Statut** : bloqué (cycle des statuts : `specs/README.md`)
+- **Révision** : rouvert le 2026-12-13 par la révision du brief (part des joueurs par niveau) : vérification à refaire après l'implémentation.
 - **Révision** : seconde vérification, le 2026-12-11, après la révision du brief (top 2 et top 3 de saison, tâche 9).
   Toutes les étapes sont refaites ; les preuves de la première vérification (2026-12-10) ne sont reprises que là où
   c'est dit, pour du code que la révision n'a pas touché.
