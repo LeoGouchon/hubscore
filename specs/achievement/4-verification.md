@@ -1,6 +1,6 @@
 # Rapport de vérification : Succès
 
-- **Statut** : brouillon (cycle des statuts : `specs/README.md`)
+- **Statut** : validé (cycle des statuts : `specs/README.md`)
 - **Révision** : troisième vérification, le 2026-12-13, après la révision du brief (part des joueurs par niveau,
   tâche 10). Preuves automatiques, revue et conditions réelles refaites pour la révision. Les critères que la révision
   ne touche pas gardent les preuves en conditions réelles du 2026-12-11 ; leurs tests restent verts dans la suite
@@ -9,7 +9,7 @@
   Toutes les étapes sont refaites ; les preuves de la première vérification (2026-12-10) ne sont reprises que là où
   c'est dit, pour du code que la révision n'a pas touché.
 - **Brief** : [1-brief.md](1-brief.md) · **Plan** : [2-plan.md](2-plan.md) · **Journal** : [3-execution.md](3-execution.md)
-- **Commits vérifiés** : `origin/dev...a0b6fba` (code jusqu'à `b36560b` ; la vérification précédente s'arrêtait à
+- **Commits vérifiés** : `origin/dev...853cc46` (code jusqu'à `b36560b`, test `853cc46` ; la vérification précédente s'arrêtait à
   `ee12ba5`)
 
 ## Verdict
@@ -17,7 +17,8 @@
 Prêt après la checklist ci-dessous. La révision du 2026-12-13 (part des joueurs par niveau, `unlockedRatio`) est
 prouvée par les tests et en conditions réelles : l'API reconstruite seule sur la base de dev, intacte, renvoie pour
 les 48 niveaux les parts du comptage SQL, identiques pour un joueur sans match. La revue indépendante conclut
-« prêt » : aucun constat à corriger ni à améliorer, un optionnel laissé à la décision de l'utilisateur.
+« prêt » : aucun constat à corriger ni à améliorer ; un optionnel, corrigé à la demande de l'utilisateur
+(`853cc46`, test seul). kicker-app affiche déjà la part sur cette API.
 
 Vérification du 2026-12-11 (top 2 et top 3 de saison) : prouvée par les tests et en conditions réelles. Le retrait
 des anciens codes est constaté sur la base qui les contenait, et les valeurs du brief sur le seed qu'il décrit. Sa
@@ -70,13 +71,15 @@ tenus :
 
 Constat relu dans le code et confirmé :
 
-- **Corrigés** : aucun.
-- **Non traité, à la décision de l'utilisateur** :
-    - **Optionnel 1. Le test unitaire du service ne vérifie pas que chaque succès garde sa propre part**
-      (`KickerAchievementServiceDefaultTests.java:76`). Seules les parts de `MATCHES_PLAYED` sont vérifiées ; une
-      part lue sous le mauvais code ne serait vue que par le test PostgreSQL de bout en bout, ignoré sans Docker.
-      Correction : une ligne, `ELO_PEAK` (index 1) à `0.0` partout dans
-      `should_return_catalogue_in_order_with_levels_and_dates`. Si on ne fait rien : la CI, qui a Docker, le voit.
+- **Corrigé, à la demande de l'utilisateur** :
+    - **Optionnel 1. Le test unitaire du service ne vérifiait pas que chaque succès garde sa propre part**
+      (`KickerAchievementServiceDefaultTests.java:76`). Seules les parts de `MATCHES_PLAYED` étaient vérifiées ; une
+      part lue sous le mauvais code n'était vue que par le test PostgreSQL de bout en bout, ignoré sans Docker.
+      Correction : `ELO_PEAK` (index 1) à `0.0` partout dans `should_return_catalogue_in_order_with_levels_and_dates`,
+      commit `853cc46` (`test(kicker): check each achievement keeps its own share of players`). Preuves :
+      `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 188 tests, 0 échec, 0 erreur, 0 ignoré ; contre-épreuve,
+      le service modifié pour lire la part de `MATCHES_PLAYED` pour tous les codes → l'assertion échoue (ligne 79),
+      puis code restauré. Le code de production ne change pas : l'API reconstruite reste valable.
 
 Vérification du 2026-12-11 : sous-agent indépendant sur `origin/dev...ee12ba5`, relecture de toute la plage, la
 révision `2ce3e9e` en détail.
@@ -134,10 +137,10 @@ dans le code.
 - [ ] **Avant le déploiement en production** : `SELECT count(*) FROM kicker_matches WHERE created_at IS NULL` doit
       renvoyer 0.
 - [ ] **CI** de la PR verte.
-- [ ] **Optionnel 1 de la revue du 2026-12-13** : ajouter ou non l'assertion `ELO_PEAK` à `0.0` dans le test unitaire
-      du service.
-- [ ] **kicker-app** (autre dépôt, non modifié ici) : afficher `unlockedRatio` (« 61 % des joueurs ») et reprendre le
-      terme « Part des joueurs » dans son glossaire, « rareté » restant la couleur liée au numéro du niveau.
+- [x] **Optionnel 1 de la revue du 2026-12-13** : assertion `ELO_PEAK` à `0.0` ajoutée au test unitaire du service, à
+      la demande de l'utilisateur (commit `853cc46`).
+- [x] **kicker-app** (autre dépôt, non modifié ici) : `unlockedRatio` affiché et « Part des joueurs » ajouté à son
+      glossaire (commit kicker-app `514327f`), vérifié par l'utilisateur sur l'API reconstruite.
 - [ ] **Build local** des autres checkouts : `./mvnw clean` après avoir récupéré la branche, sinon les `.class` des
       anciennes règles restent dans `target/` et l'application ne démarre pas (journal, décision de la tâche 9).
 
