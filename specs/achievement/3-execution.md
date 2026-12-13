@@ -1,6 +1,6 @@
 # Journal d'exécution : Succès
 
-- **Statut** : à valider (cycle des statuts : `specs/README.md`)
+- **Statut** : terminé (cycle des statuts : `specs/README.md`)
 - **Révision** : rouvert le 2026-12-13 par la révision du brief (part des joueurs par niveau) : tâche 10 faite le
   2026-12-13.
 - **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : tâche 9 faite le
