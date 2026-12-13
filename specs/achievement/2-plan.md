@@ -1,12 +1,12 @@
 # Plan : Succès
 
 - **Statut** : brouillon (cycle des statuts : `specs/README.md`)
-- **Révision** : rouvert le 2026-12-13 par la révision du brief (part des joueurs par niveau) : tâches à ajouter.
+- **Révision** : rouvert le 2026-12-13 par la révision du brief (part des joueurs par niveau) : tâche 10 ajoutée.
 - **Révision** : rouvert le 2026-12-11 par la révision du brief (top 2 et top 3 de saison) : tâche 9 ajoutée. Les
   tâches 1 à 8, faites, restent écrites avec les anciens codes `SEASON_RUNNER_UP` et `SEASON_THIRD`, que la tâche 9
   remplace.
 - **Brief** : [1-brief.md](1-brief.md)
-- **Exécution** : dans la conversation (9 tâches, mais seule la tâche 9 de la révision reste à faire)
+- **Exécution** : dans la conversation (10 tâches, mais seule la tâche 10 de la révision du 2026-12-13 reste à faire)
 
 **Objectif** : attribuer automatiquement aux joueurs des succès à niveaux (7 premiers succès), enregistrer leurs niveaux
 datés et leur valeur actuelle, et les exposer par `GET /api/v1/kicker/players/{playerId}/achievements`.
@@ -26,6 +26,11 @@ d'une place exacte, chacune avec ses seuils. Seules les règles de saison, leurs
 ni migration (le code est un texte libre), ni changement de l'évaluation, du passage horaire ou de l'endpoint. Les
 lignes des anciens codes disparaissent au premier rattrapage, par l'alignement sur le catalogue qui existe déjà.
 
+**Révision du 2026-12-13** : la lecture ajoute à chaque niveau la part des joueurs qui l'ont obtenu. Deux comptages
+JPQL à chaque lecture (joueurs avec au moins un match, joueurs par code et par niveau), une petite classe
+`AchievementUnlockRatios` pour la division et ses cas à 0, un champ de plus dans le DTO de niveau. Ni migration, ni
+changement de l'évaluation, du passage horaire, de la sécurité ou des statuts de l'endpoint.
+
 ## Contraintes globales
 
 - Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/` (tests : `src/test/java/com/leogouchon/hubscore/`).
@@ -37,7 +42,8 @@ lignes des anciens codes disparaissent au premier rattrapage, par l'alignement s
   (révision du 2026-12-11 ; les tâches 1 à 8 ont livré `SEASON_RUNNER_UP` et `SEASON_THIRD` à 1, 2, 3, 5, 8).
 - **Contrat JSON** du brief : `[{ code, level, currentValue, levels: [{ level, threshold, unlockedAt }] }]` ;
   `unlockedAt` `Instant` ISO 8601 UTC ou `null` (présent dans le JSON) ; `level` = 0 sans niveau ; `currentValue`
-  `null` pour `ELO_PEAK` avant le 10e match.
+  `null` pour `ELO_PEAK` avant le 10e match. Révision du 2026-12-13 : chaque niveau gagne `unlockedRatio`, `double`
+  entre 0 et 1, non arrondi, jamais `null`.
 - Endpoint **public** par la règle `GET /api/v1/kicker/**` existante : `SecurityConfig` ne change pas,
   `@SecurityRequirements()` sur la route. Messages : `"Player not found"` (404),
   `"Invalid value for parameter 'playerId'"` (400, sans nom de classe ni valeur saisie).
@@ -108,6 +114,18 @@ lignes des anciens codes disparaissent au premier rattrapage, par l'alignement s
       codes » ;
     - les ex æquo se prouvent de bout en bout sur PostgreSQL (requête de podium et règles ensemble) : pour une règle,
       une place partagée n'est qu'un numéro de place, déjà couvert par les tests de règle.
+- **Révision du 2026-12-13** :
+    - le dénominateur se compte sur `kicker_elo` (`COUNT(DISTINCT player_id)`), la source de l'historique des succès
+      (`findAllMatchHistory`) : tout joueur qui a un niveau y figure, donc la part ne dépasse jamais 1. Un joueur dont
+      tous les matchs sont supprimés garde des agrégats sans niveau mais sort du dénominateur ;
+    - deux requêtes JPQL (convention `persistence.md` : JPQL avant le SQL natif), le comptage des niveaux par
+      `KEY(l)` sur la collection `unlockedLevels`, lu par une projection de `repository/projection/` ;
+    - la division et ses cas à 0 vivent dans `AchievementUnlockRatios` (`service/achievement/`), testée seule ; le DTO
+      reçoit une fonction niveau → part (`IntToDoubleFunction`) et ne calcule rien ;
+    - un code retiré du catalogue mais encore en base avant le rattrapage n'apparaît pas : seules les règles du
+      catalogue sont lues ;
+    - le comptage se fait après le contrôle du joueur : un `404` ne coûte aucune requête de plus ;
+    - aucune mise en cache : moins d'une milliseconde sur la base de dev, et la part suit aussitôt une écriture.
 
 ## Points de vigilance
 
@@ -137,6 +155,18 @@ Révision du 2026-12-11 :
    `should_count_tied_places_for_top_two_and_top_three`).
 4. **Seuils relevés** : une valeur de 2 ne donne que le niveau 1 du top 2 et du top 3 ; une valeur de 3 donne le
    niveau 2 (tâche 9 : `should_count_seasons_at_place_or_better_with_raised_thresholds`).
+
+Révision du 2026-12-13 :
+
+1. **Joueur sans match consulté** (Elise Belleplace dans la base de dev) → il voit les mêmes parts que les autres,
+   sans compter au dénominateur (tâche 10 : `should_return_empty_catalogue_when_player_has_no_achievement` et
+   `should_return_share_of_players_with_match_for_each_level`, puis `curl` en conditions réelles).
+2. **Joueur avec des agrégats sans niveau** (`ELO_PEAK` avant le 10e match, ou tous ses matchs supprimés) → aucune
+   ligne de comptage pour lui (tâche 10 : `should_count_players_by_code_and_level`, agrégat `ELO_PEAK` vide).
+3. **Base de dev à garder** : la reconstruction de l'API se fait par
+   `docker compose -p hubscore-feat-achievement up -d --build backend`, jamais `make rebuild`, `make clean` ni
+   `docker compose down -v` ; les parts renvoyées se comparent à un comptage SQL sur cette base.
+4. **Part à 0** → le JSON porte `0.0`, pas `null` ni un champ absent (tâche 10 : test MockMvc, `levels[2]`).
 
 ## Carte des fichiers
 
@@ -177,6 +207,19 @@ Révision du 2026-12-11 (tâche 9 ; chemins de `service/achievement/` dans `kick
 | `kicker_match_service/service/KickerAchievementEvaluationServiceDefaultCatchUpTests.java` | modifier | podium de fin de saison, ex æquo, sur PostgreSQL |
 | `kicker_match_service/service/KickerMatchServiceDefaultAchievementTests.java` | modifier | catalogue de l'endpoint, retrait des anciens codes |
 | `docs/architecture/achievements.md` | modifier | tableau du catalogue, fin de saison |
+
+Révision du 2026-12-13 (tâche 10 ; chemins relatifs à `kicker_match_service/`) :
+
+| Fichier | Action | Responsabilité |
+| ------- | ------ | -------------- |
+| `service/achievement/AchievementUnlockRatios.java` | créer | part des joueurs d'un niveau, cas à 0 |
+| `repository/projection/AchievementLevelUnlockCountProjection.java` | créer | nombre de joueurs par code et niveau |
+| `repository/KickerEloRepository.java` | modifier | nombre de joueurs avec au moins un match (JPQL) |
+| `repository/KickerPlayerAchievementRepository.java` | modifier | joueurs par code et niveau obtenu (JPQL) |
+| `dto/KickerAchievementLevelResponseDTO.java`, `dto/KickerAchievementResponseDTO.java` | modifier | champ `unlockedRatio` |
+| `service/KickerAchievementService.java`, `service/impl/KickerAchievementServiceDefault.java` | modifier | comptages et parts à la lecture |
+| tests : `AchievementUnlockRatiosTests` (créer), `KickerAchievementServiceDefaultTests`, `KickerEloRepositoryTests`, `KickerPlayerAchievementRepositoryTests`, `KickerAchievementControllerTests`, `KickerMatchServiceDefaultAchievementTests` | modifier | preuves de la tâche 10 |
+| `docs/architecture/achievements.md`, `docs/architecture/api.md` | modifier | contrat de lecture |
 
 ---
 
@@ -749,3 +792,95 @@ Révision du 2026-12-11 (tâche 9 ; chemins de `service/achievement/` dans `kick
     - `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 0 échec, 0 erreur, 0 ignoré ;
     - ne pas toucher à la base de `make dev` (point de vigilance 1 de la révision).
 - [ ] **Étape 9** : commit `feat(kicker): turn runner-up and third into season top two and top three`.
+
+---
+
+## Révision du 2026-12-13
+
+### Tâche 10 : Part des joueurs par niveau
+
+**Fichiers** (chemins de la carte de la révision) :
+
+- Créer : `service/achievement/AchievementUnlockRatios.java`,
+  `repository/projection/AchievementLevelUnlockCountProjection.java`
+- Modifier : `repository/KickerEloRepository.java`, `repository/KickerPlayerAchievementRepository.java`,
+  `dto/KickerAchievementLevelResponseDTO.java`, `dto/KickerAchievementResponseDTO.java`,
+  `service/KickerAchievementService.java`, `service/impl/KickerAchievementServiceDefault.java`,
+  `docs/architecture/achievements.md`, `docs/architecture/api.md`
+- Tester : `AchievementUnlockRatiosTests.java` (créer), `KickerAchievementServiceDefaultTests.java`,
+  `KickerEloRepositoryTests.java`, `KickerPlayerAchievementRepositoryTests.java`,
+  `KickerAchievementControllerTests.java`, `KickerMatchServiceDefaultAchievementTests.java`
+
+**Interfaces** :
+
+- Utilise : `KickerPlayerAchievementRepository`, `KickerEloRepository`, `AchievementCatalog`,
+  `KickerAchievementResponseDTO.of` (tâches 1, 2, 3, 8), `SwitchableTestAchievementRule` (tâche 6),
+  `TestKickerMatchRows` (tâche 2).
+- Fournit :
+    - `long countPlayersWithMatch()` dans `KickerEloRepository` ;
+    - `List<AchievementLevelUnlockCountProjection> countUnlockedPlayersByCodeAndLevel()` dans
+      `KickerPlayerAchievementRepository`, projection `String getAchievementCode()`, `Integer getLevel()`,
+      `Long getPlayerCount()` ;
+    - `record AchievementUnlockRatios(long playerCount, Map<String, Map<Integer, Long>> unlockedPlayerCounts)` et
+      `double ratio(String code, int level)` ;
+    - `record KickerAchievementLevelResponseDTO(int level, int threshold, Instant unlockedAt, double unlockedRatio)` ;
+    - `static KickerAchievementResponseDTO of(String code, List<Integer> thresholds, Integer currentValue, Map<Integer, Instant> unlockedLevels, IntToDoubleFunction unlockedRatio)`
+      (fonction du numéro de niveau vers sa part) ;
+    - constructeur de `KickerAchievementServiceDefault` :
+      `(PlayerService, KickerPlayerAchievementRepository, KickerEloRepository, AchievementCatalog)`.
+
+- [ ] **Étape 1** : requêtes JPQL :
+    - `countPlayersWithMatch` : `SELECT COUNT(DISTINCT ke.id.playerId) FROM KickerElo ke`. Commentaire : players with
+      at least one match, read from the same rows as the achievement history ;
+    - `countUnlockedPlayersByCodeAndLevel` :
+      `SELECT a.achievementCode AS achievementCode, KEY(l) AS level, COUNT(a) AS playerCount FROM KickerPlayerAchievements a JOIN a.unlockedLevels l GROUP BY a.achievementCode, KEY(l)`.
+      Un agrégat est unique par (joueur, code) et un niveau unique par agrégat : `COUNT(a)` compte des joueurs.
+- [ ] **Étape 2** : `AchievementUnlockRatios` : constructeur compact qui copie la map (`Map.copyOf`, et chaque map
+  interne) ; `ratio` renvoie le nombre de joueurs du code et du niveau divisé par `playerCount`, en `double` non
+  arrondi, et `0` si `playerCount` vaut 0 ou si le code ou le niveau est absent. Javadoc : « Share of players with at
+  least one match who unlocked each level of each achievement, between 0 and 1. Zero when nobody unlocked the level or
+  when no player has a match. »
+- [ ] **Étape 3** : `KickerAchievementResponseDTO.of` : chaque niveau reçoit `unlockedRatio.applyAsDouble(level)` ;
+  Javadoc du record de niveau complétée (« … and the share of players with a match who unlocked it »).
+- [ ] **Étape 4** : `getPlayerAchievements` : après le contrôle du joueur (un joueur inconnu ne lance aucun comptage),
+  construit `AchievementUnlockRatios` à partir de `countPlayersWithMatch()` et de
+  `countUnlockedPlayersByCodeAndLevel()` groupé par code puis niveau, puis passe
+  `level -> ratios.ratio(rule.code(), level)` à `of`, avec ou sans agrégat du joueur. Javadoc de l'interface : chaque
+  niveau porte la part des joueurs avec au moins un match qui l'ont obtenu.
+- [ ] **Étape 5** : test `AchievementUnlockRatiosTests` :
+    - `should_divide_unlocked_players_by_players_with_match` : 28 joueurs, `WINS` `{1: 17, 2: 12}` → `ratio("WINS", 1)`
+      = `17d / 28`, `ratio("WINS", 2)` = `12d / 28` ;
+    - `should_return_zero_when_nobody_unlocked_level` : même objet → `ratio("WINS", 3)` et `ratio("ELO_PEAK", 1)` à 0 ;
+    - `should_return_zero_when_no_player_has_match` : 0 joueur, map vide → `ratio("WINS", 1)` à 0.
+- [ ] **Étape 6** : test `KickerAchievementServiceDefaultTests` (mock de `KickerEloRepository` ; par défaut 4 joueurs
+  avec match et une ligne `MATCHES_PLAYED` niveau 1 → 2 joueurs, projection construite par une petite fabrique du
+  test) :
+    - `should_return_catalogue_in_order_with_levels_and_dates` : `levels().get(0)` vaut
+      `new KickerAchievementLevelResponseDTO(1, 10, TENTH_MATCH, 0.5)`, les 8 autres niveaux à `0.0` ;
+    - `should_return_empty_catalogue_when_player_has_no_achievement` : en plus, `MATCHES_PLAYED` niveau 1 à `0.5` :
+      un joueur sans match voit les mêmes parts ;
+    - `should_return_zero_ratios_when_no_player_has_match` : 0 joueur, aucune ligne → toutes les parts à `0.0` ;
+    - `should_throw_not_found_when_player_is_unknown` : `verifyNoInteractions(achievementRepository, eloRepository)`.
+- [ ] **Étape 7** : tests PostgreSQL des requêtes :
+    - `KickerEloRepositoryTests.should_count_players_with_at_least_one_match` : un 5e joueur inséré sans match → `4` ;
+    - `KickerPlayerAchievementRepositoryTests.should_count_players_by_code_and_level` : joueur 1 `WINS` `{1, 2}`,
+      joueur 2 `WINS` `{1}` et `ELO_PEAK` sans niveau, joueur 3 `MATCHES_PLAYED` `{1}` → lignes (code, niveau, nombre)
+      exactement `(WINS, 1, 2)`, `(WINS, 2, 1)`, `(MATCHES_PLAYED, 1, 1)`, dans n'importe quel ordre ; aucune ligne
+      `ELO_PEAK`.
+- [ ] **Étape 8** : test `KickerAchievementControllerTests.should_return_achievements_without_token` : la réponse
+  simulée passe `level -> level == 1 ? 0.5 : 0` → `levels[0].unlockedRatio` `0.5`, `levels[2].unlockedRatio` `0.0`
+  (champ présent, jamais `null`).
+- [ ] **Étape 9** : test de bout en bout `KickerMatchServiceDefaultAchievementTests`
+  `should_return_share_of_players_with_match_for_each_level` : matchs A contre B, A contre B, A contre C (1 contre 1)
+  → 3 joueurs avec match, D sans match ; `GET` sans jeton pour D puis pour A → `TEST_ACHIEVEMENT` à
+  `[1.0, 2d / 3]` (niveau 1 : A, B, C ; niveau 2 : A, B) et `MATCHES_PLAYED` niveau 1 à `0.0`, identiques pour les
+  deux joueurs.
+- [ ] **Étape 10** : doc :
+    - `achievements.md`, « Lecture » : `unlockedRatio` dans l'exemple JSON et une puce : part des joueurs avec au moins
+      un match qui ont obtenu le niveau (deux comptages à chaque lecture, `countPlayersWithMatch` et
+      `countUnlockedPlayersByCodeAndLevel`), entre 0 et 1, non arrondie, `0` si personne ne l'a ou si aucun joueur n'a
+      de match, la même pour tous les joueurs consultés ; `AchievementUnlockRatios` dans « Fichiers clés » ;
+    - `api.md` : ligne de l'endpoint complétée (« … tout le catalogue, part des joueurs par niveau »).
+- [ ] **Étape 11** : vérifier : `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 0 échec, 0 erreur, aucun test
+  PostgreSQL ignoré.
+- [ ] **Étape 12** : commit `feat(kicker): add share of players to each achievement level`.
