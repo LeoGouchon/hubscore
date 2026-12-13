@@ -74,6 +74,9 @@ class KickerAchievementServiceDefaultTests {
         assertThat(first.levels()).extracting(KickerAchievementLevelResponseDTO::level)
                 .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9);
         assertThat(achievements.get(1).level()).isZero();
+        // Each achievement reads its own shares: nobody unlocked ELO_PEAK, even though MATCHES_PLAYED level 1 has some.
+        assertThat(achievements.get(1).levels()).extracting(KickerAchievementLevelResponseDTO::unlockedRatio)
+                .containsOnly(0.0);
     }
 
     @Test
