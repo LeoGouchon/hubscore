@@ -6,6 +6,8 @@
 - **Révision** : 2026-12-11, PO seul, après la vérification : le vice-champion et le troisième de saison deviennent
   le **top 2** et le **top 3 de saison** (finir 2e ou mieux, 3e ou mieux), avec des seuils relevés. Voir
   « Décisions ».
+- **Révision** : 2026-12-13, PO seul, après la seconde vérification, à la demande de kicker-app : chaque niveau de
+  succès porte la **part des joueurs** qui l'ont obtenu (`unlockedRatio`). Voir « Décisions ».
 
 ## Besoin
 
@@ -35,7 +37,8 @@ leurs dates et sa progression vers le seuil suivant, et quand ajouter un succès
       comme au rattrapage, dans la même transaction que la correction ;
     - **au déploiement** (à chaque démarrage de l'API) : rattrapage de tout l'historique.
 - Un endpoint public de lecture : `GET /api/v1/kicker/players/{playerId}/achievements`, qui renvoie tout le catalogue
-  pour ce joueur, avec ses niveaux obtenus et sa progression.
+  pour ce joueur, avec ses niveaux obtenus et sa progression, et pour chaque niveau la **part des joueurs** qui l'ont
+  obtenu (révision du 2026-12-13), calculée à la lecture.
 
 ## Rôles et accès
 
@@ -69,6 +72,8 @@ leurs dates et sa progression vers le seuil suivant, et quand ajouter un succès
    parcours.
 8. En tant qu'admin, je veux qu'une suppression de match laisse des succès justes pour tous les joueurs, y compris
    ceux qui n'étaient pas dans ce match, sans attendre un déploiement.
+9. En tant que joueur ou visiteur, je veux voir pour chaque niveau d'un succès la part des joueurs qui l'ont obtenu
+   (« 12 % des joueurs »), afin de savoir si ce niveau est courant ou difficile à atteindre.
 
 ## Données et contrats
 
@@ -99,9 +104,9 @@ pas avec les données).
     "level": 2,
     "currentValue": 37,
     "levels": [
-      { "level": 1, "threshold": 10, "unlockedAt": "2025-03-04T12:31:00Z" },
-      { "level": 2, "threshold": 25, "unlockedAt": "2025-06-18T17:02:00Z" },
-      { "level": 3, "threshold": 50, "unlockedAt": null }
+      { "level": 1, "threshold": 10, "unlockedAt": "2025-03-04T12:31:00Z", "unlockedRatio": 0.6071428571428571 },
+      { "level": 2, "threshold": 25, "unlockedAt": "2025-06-18T17:02:00Z", "unlockedRatio": 0.42857142857142855 },
+      { "level": 3, "threshold": 50, "unlockedAt": null, "unlockedRatio": 0.35714285714285715 }
     ]
   }
 ]
@@ -115,6 +120,10 @@ pas avec les données).
 - `levels` : tous les niveaux du succès, dans l'ordre, avec leur seuil et leur date d'obtention (`null` si non
   obtenu).
 - `unlockedAt` : instant ISO 8601 en UTC (`docs/conventions/api-design.md`).
+- `unlockedRatio` (révision du 2026-12-13) : **part des joueurs** qui ont obtenu ce niveau, nombre entre `0` et `1`,
+  non arrondi : kicker-app le formate (« 61 % des joueurs »). Jamais `null`. Elle ne dépend pas du joueur consulté :
+  le même niveau porte la même part sur la fiche de tous les joueurs. Le champ est **ajouté** : rien n'est retiré ni
+  renommé, et kicker-app, qui ignore les champs inconnus, ne casse pas.
 
 **Contrats existants** : création de match (connecté ou par code), suppression et recalcul de l'ELO gardent leur
 corps et leurs statuts ; seule la durée d'une correction augmente. Seul changement visible : un paramètre mal typé
@@ -189,6 +198,18 @@ ni valeur saisie ; le statut ne change pas.
 - **Écritures concurrentes** : les écritures de succès attendent la fin d'une correction en cours, comme les
   écritures de match aujourd'hui.
 - **Joueur sans match** : tout le catalogue au niveau 0, valeur 0 (absente pour le Sommet d'ELO).
+- **Part des joueurs d'un niveau** (révision du 2026-12-13) :
+    - numérateur : les joueurs qui ont obtenu ce niveau ; dénominateur : les joueurs qui ont joué **au moins un match**,
+      sur tout l'historique, actifs ou non, toutes teams confondues (comme le classement). Un joueur sans match ne
+      compte pas : il ne peut rien obtenir et ferait baisser toutes les parts ;
+    - tout niveau obtenu suppose au moins un match : la part reste entre `0` et `1`. Obtenir le niveau n suppose
+      d'avoir les niveaux 1 à n-1, donc la part ne monte jamais d'un niveau au suivant ;
+    - niveau que personne n'a obtenu : `0` ; base sans aucun match (dénominateur nul) : `0` aussi, jamais `null` ;
+    - le joueur consulté compte comme les autres ; un joueur sans match consulte les mêmes parts que les autres ;
+    - calculée **à chaque lecture** à partir des niveaux enregistrés, sans rien stocker : elle suit aussitôt un match,
+      une correction de l'historique ou le rattrapage. Un joueur dont tous les matchs sont supprimés sort du
+      dénominateur ;
+    - aucun effet sur l'évaluation des succès, l'ELO, les classements ni la vue matérialisée.
 - **Joueur supprimé** : un joueur qui a des matchs ne peut pas être supprimé ; un joueur sans match n'a aucun succès.
 - **Modèle de confiance** : tout utilisateur connecté et tout porteur d'un code d'accès actif peut enregistrer des
   matchs pour n'importe quels joueurs, donc leur faire obtenir des succès, comme c'est déjà le cas pour l'ELO. Le
@@ -198,7 +219,8 @@ ni valeur saisie ; le statut ne change pas.
 
 - **Succès** : `200`, tout le catalogue dans l'ordre du catalogue, niveaux dans l'ordre.
 - **Vide** : joueur sans match → `200`, tout le catalogue, `level` à `0`, `currentValue` à `0` (`null` pour le
-  Sommet d'ELO), aucun `unlockedAt`. Joueur de 1 à 9 matchs : Sommet d'ELO à `null`.
+  Sommet d'ELO), aucun `unlockedAt`. Joueur de 1 à 9 matchs : Sommet d'ELO à `null`. Dans les deux cas, chaque
+  niveau porte la part des joueurs qui l'ont obtenu ; base sans aucun match : `unlockedRatio` à `0` partout.
 - **Erreur** :
     - joueur inconnu → `404` au format `ApiErrorResponseDTO`, par une exception nommée ;
     - identifiant mal formé → `400` au format commun, message générique (« Invalid value for parameter
@@ -234,7 +256,11 @@ Selon la règle du profil, avec ces précisions :
   migration, renvoyée par l'endpoint ;
 - la tâche horaire et le rattrapage au démarrage ne perturbent pas les tests qui démarrent toute l'application ;
 - un test MockMvc de l'endpoint **avec les filtres de sécurité actifs** : requête anonyme → `200` et forme de la
-  réponse, `404` au format commun, `400` au message générique.
+  réponse, `404` au format commun, `400` au message générique ;
+- révision du 2026-12-13, part des joueurs : test unitaire (part juste, niveau que personne n'a → `0`, aucun joueur
+  avec match → `0`, même part pour un joueur sans match), test PostgreSQL des deux comptages (joueurs avec au moins un
+  match, joueurs par succès et par niveau), `unlockedRatio` vérifié dans le test MockMvc et dans le test de bout en
+  bout à règle fictive.
 
 ## Critères d'acceptation
 
@@ -276,6 +302,13 @@ Selon la règle du profil, avec ces précisions :
       contenait (celle de `make dev` avant la révision) : prouvé par le test du service (code retiré du catalogue),
       puis en conditions réelles par un redémarrage de l'API sur la base existante et une requête en base ; moyens :
       Docker.
+- [ ] Chaque niveau porte `unlockedRatio`, la part des joueurs avec au moins un match qui l'ont obtenu, entre `0` et
+      `1`, non arrondie, `0` si personne ne l'a ou si aucun joueur n'a de match, identique quel que soit le joueur
+      consulté ; aucun champ existant ne change : prouvé par le test unitaire du service, le test PostgreSQL des
+      comptages, le test MockMvc et le test de bout en bout ; en conditions réelles, après reconstruction de l'API
+      **sans effacer la base** (`docker compose -p hubscore-feat-achievement up -d --build backend`), `GET` du joueur
+      `962948a8-608e-4854-bacb-38bce5b51811` et d'un joueur sans match, parts comparées à un comptage SQL sur la
+      base ; moyens : Docker, aucun jeton.
 - [ ] Le Sommet d'ELO ignore l'ELO des 9 premiers matchs : prouvé par test unitaire, et par le `GET` de Niki Lauda
       avant (`null`) et après son 10e match (valeur) ; moyens : aucun jeton.
 - [ ] Au déploiement, l'historique produit les succès mérités avec leurs dates historiques ; un second rattrapage ne
@@ -306,7 +339,9 @@ Selon la règle du profil, avec ces précisions :
 - L'intégration dans kicker-app (libellés, icônes, écran) : autre dépôt.
 - Le catalogue administrable, l'attribution ou le retrait manuel par un admin.
 - Le niveau de compte.
-- Toute autre lecture que celle d'un joueur : qui a obtenu un succès, rareté, total ou classement des succès.
+- Toute autre lecture que celle d'un joueur : qui a obtenu un succès, total ou classement des succès. La part des
+  joueurs par niveau est entrée dans le périmètre à la révision du 2026-12-13, dans la lecture d'un joueur ; une
+  part par team ou parmi les seuls joueurs actifs reste hors périmètre.
 - Masquer ses succès (les données sources sont déjà publiques) ; limiter qui peut enregistrer un match.
 - La correction du fuseau du calcul de saison (dette existante).
 - Le filet général « inattendu → `500` générique » et le `403` d'un refus de `@PreAuthorize` (dette P1 existante).
@@ -350,6 +385,19 @@ Selon la règle du profil, avec ces précisions :
     - changement mené sur cette branche, feature rouverte, plutôt que dans une feature après le merge : rien n'est en
       production ni poussé, et kicker-app n'a pas commencé ; plus tard, le renommage aurait été une rupture de
       contrat.
+- **Révision du 2026-12-13** (PO seul, demande de kicker-app : « le % de joueurs ayant débloqué chaque palier ») :
+    - dénominateur : les joueurs avec au moins un match, sur tout l'historique (Q1). Écartés : tous les joueurs (un
+      joueur sans match fait baisser toutes les parts sans pouvoir rien obtenir) et les joueurs actifs sur 90 jours
+      (la part changerait chaque jour sans match, et il faudrait aussi restreindre le numérateur) ;
+    - contrat : un champ `unlockedRatio` ajouté à chaque niveau, ratio entre 0 et 1 non arrondi, formaté par
+      kicker-app (Q2). Écartés : un pourcentage arrondi par le backend, des compteurs (`playerCount` aurait été répété
+      dans chaque niveau, la réponse n'ayant pas d'objet racine) ;
+    - dénominateur nul : `0`, jamais `null` (Q3) ;
+    - calcul à chaque lecture, deux comptages groupés, sans stockage ni migration (Q4) : moins d'une milliseconde sur
+      la base de dev (196 niveaux obtenus), la valeur est toujours à jour ;
+    - périmètre : tous les joueurs, toutes teams confondues, comme le classement (Q5) ;
+    - mené sur cette branche, comme la révision précédente : rien n'est poussé ni en production, et le champ est un
+      ajout sans rupture pour kicker-app.
 
 ## Glossaire
 
@@ -361,3 +409,6 @@ Selon la règle du profil, avec ces précisions :
 - Révision du 2026-12-11 : **Top 2 de saison** et **top 3 de saison** ajoutés ; **Podium de saison** ne porte plus
   que le code du champion : vice-champion et troisième de saison restent des places, plus des succès. kicker-app, qui
   n'a pas encore ces termes, les reprendra dans sa feature des succès.
+- Révision du 2026-12-13 : **Part des joueurs** (d'un niveau de succès) ajoutée, pour fixer son dénominateur (les
+  joueurs avec au moins un match) ; « rareté » est à éviter pour ce chiffre, kicker-app l'emploie déjà pour la couleur
+  liée au numéro du niveau (Q6).
