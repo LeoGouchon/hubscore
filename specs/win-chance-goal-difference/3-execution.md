@@ -1,6 +1,6 @@
 # Journal d'exécution : chance de victoire par l'écart de buts
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
@@ -65,4 +65,18 @@ Chaque commentaire `shortcut:` laissé dans le code :
 
 ## Bilan
 
-À remplir quand toutes les tâches sont faites.
+La chance de victoire « écart de buts » (demi-vie 90 jours, écart-type a priori 7, bruit 4, refixés par `tune.py`)
+remplace la chance ELO : calculée par `WinChanceCalculatorServiceDefault`, bornée et stockée dans
+`kicker_match_win_chances` (V22) par la façade à la création, à la suppression, au recalcul et au démarrage, et lue
+telle quelle par la liste et le détail. Contrat d'API inchangé ; 224 tests verts sur PostgreSQL ; doc et ADR 0009 à jour.
+
+À regarder en priorité pendant Vérifier :
+
+1. **Conditions réelles et rejeu** jamais lancés : ports 5432 et 8080 tenus par un `postgres` et un `httpd` natifs,
+   et worktree sans `config/application.yml` ni `.env` (`make install`). À libérer avant Vérifier.
+2. **Performance** : recalcul complet en O(n²) (raccourci noté) ; la limite de 3 s sur environ 1 500 matchs n'est pas
+   encore mesurée.
+3. **Démarrage** : sur une base vide, `insertAll` d'une liste vide n'est couvert que par Mockito, pas sur PostgreSQL ;
+   le recalcul au démarrage cohabite en profil `dev` avec celui de `DevBootstrapRunner` (même verrou).
+4. **Création par code d'accès** (`createMatchWithCode`) : la chance y est calculée par le même chemin, mais aucun test
+   PostgreSQL ne couvre ce parcours (dette déjà listée).
