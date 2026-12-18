@@ -150,9 +150,10 @@ public interface KickerMatchRepository extends JpaRepository<KickerMatches, UUID
             """, nativeQuery = true)
     List<Boolean> getLastFiveResultsByPlayerId(@Param("playerId") UUID playerId);
 
+    // id breaks ties between matches recorded at the same instant: two recalculations give the same ELO.
     @Query(value = """
             SELECT * FROM kicker_matches
-            ORDER BY created_at;
+            ORDER BY created_at, id;
             """, nativeQuery = true)
     List<KickerMatches> getAllByOrderByCreatedAtAsc();
 

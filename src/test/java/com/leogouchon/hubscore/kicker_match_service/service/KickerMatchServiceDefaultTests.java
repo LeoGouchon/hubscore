@@ -15,9 +15,11 @@ import com.leogouchon.hubscore.testutil.TestPlayers;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
@@ -139,6 +141,20 @@ class KickerMatchServiceDefaultTests {
 
         assertThat(second.getWinChanceTeamA()).isEqualTo(first.getWinChanceTeamA()).isEqualTo(0.73);
         assertThat(second.getWinChanceTeamB()).isEqualTo(first.getWinChanceTeamB());
+    }
+
+    @Test
+    void should_sort_matches_by_date_then_id_when_listing() {
+        givenListedMatch();
+
+        service.getMatches(0, 10, null, null, null, "ascend");
+        service.getMatches(0, 10, null, null, null, "descend");
+
+        ArgumentCaptor<Pageable> pageables = ArgumentCaptor.forClass(Pageable.class);
+        verify(matchRepository, times(2)).findAll(any(Specification.class), pageables.capture());
+        assertThat(pageables.getAllValues()).extracting(Pageable::getSort).containsExactly(
+                Sort.by(Sort.Direction.ASC, "createdAt", "id"),
+                Sort.by(Sort.Direction.DESC, "createdAt", "id"));
     }
 
     @Test

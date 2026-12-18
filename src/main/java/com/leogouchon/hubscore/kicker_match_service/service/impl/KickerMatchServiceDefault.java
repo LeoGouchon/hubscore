@@ -152,7 +152,8 @@ public class KickerMatchServiceDefault implements KickerMatchService {
     public Page<KickerMatchResponseDTO> getMatches(int page, int size, List<UUID> playerIds, PlayerFilterDTO playerFilterDTO, Long date, String dateOrder) {
         Specification<KickerMatches> filter = KickerMatchSpecifications.withFilters(playerIds, playerFilterDTO, date);
 
-        Sort sort = Sort.by("createdAt");
+        // id breaks ties between matches recorded at the same instant: no match on two pages, none skipped.
+        Sort sort = Sort.by("createdAt", "id");
 
         sort = "descend".equalsIgnoreCase(dateOrder)
                 ? sort.descending()

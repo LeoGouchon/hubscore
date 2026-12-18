@@ -1,5 +1,6 @@
 package com.leogouchon.hubscore.kicker_match_service.repository;
 
+import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.GlobalStatsResponseProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.LastKickerEloByDateProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.WinChanceMatchProjection;
@@ -158,6 +159,24 @@ class KickerMatchRepositoryTests {
                         tuple(sameInstantFirst, instant(playedAt.plusDays(2)), 10, 0, d, null, a, null),
                         tuple(sameInstantSecond, instant(playedAt.plusDays(2)), 10, 9, b, null, c, null)
                 );
+    }
+
+    // Inserted in reverse order: the same-instant matches must come out by id, whatever the insertion order.
+    @Test
+    void should_read_matches_for_elo_recalculation_by_date_then_id() {
+        UUID a = insertPlayer("A", 1500);
+        UUID b = insertPlayer("B", 1500);
+        UUID earlier = UUID.fromString("00000000-0000-0000-0000-000000000003");
+        UUID sameInstantFirst = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID sameInstantSecond = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        LocalDateTime playedAt = LocalDateTime.of(2026, 4, 1, 12, 0);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, sameInstantSecond, playedAt.plusDays(1), a, null, b, null, 10, 9);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, sameInstantFirst, playedAt.plusDays(1), b, null, a, null, 10, 0);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, earlier, playedAt, a, null, b, null, 10, 5);
+
+        assertThat(repository.getAllByOrderByCreatedAtAsc())
+                .extracting(KickerMatches::getId)
+                .containsExactly(earlier, sameInstantFirst, sameInstantSecond);
     }
 
     private static Instant instant(LocalDateTime dateTime) {
