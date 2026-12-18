@@ -50,7 +50,7 @@ Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.m
 | `GET /api/v1/kicker/matches/{id}`                    | public  | un match                                              |
 | `POST /api/v1/kicker/matches`                        | auth    | crée un match                                         |
 | `POST /api/v1/kicker/matches/public`                 | public  | crée un match avec un code d'accès (`{ code, match }`) |
-| `DELETE /api/v1/kicker/matches/{id}`                 | `ADMIN` | supprime un match et recalcule tout l'ELO            |
+| `DELETE /api/v1/kicker/matches/{id}`                 | `ADMIN` | supprime un match, recalcule tout l'ELO et les chances de victoire |
 | `POST /api/v1/kicker/matches/recalculate-elo`        | `ADMIN` | recalcule tout l'ELO et les chances de victoire       |
 | `GET /api/v1/kicker/stats/...`                       | public  | statistiques (voir [elo-and-stats.md](elo-and-stats.md)) |
 | `GET /api/v1/kicker/players/{playerId}/achievements` | public  | succès d'un joueur, tout le catalogue, part des joueurs par niveau (voir [achievements.md](achievements.md#lecture)) |
