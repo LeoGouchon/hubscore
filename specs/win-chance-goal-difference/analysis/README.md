@@ -21,11 +21,30 @@ python final.py         # calibration actuel / 30-70 div 440
 python methods.py       # autres méthodes (Elo V/D, TrueSkill, Bradley-Terry, écart de buts, duo) : ~25 min
 python goals.py         # écart de buts : estimation des buts du perdant
 python cost.py          # temps de calcul en Python pur
+python tune.py          # grille étendue, paramètres de production (~2 min)
+python reference.py     # probabilités brutes du scénario figé du test Java
 ```
 
 Protocole commun : chaque match est prédit avec les seuls matchs précédents ; pour chacune des 5 dernières saisons,
 les réglages sont choisis sur les saisons qui la précèdent. La méthode retenue est la fonction `margin` de
-`methods.py` (paramètres mesurés : demi-vie 120 jours, écart-type a priori 7 buts, bruit 4 buts).
+`methods.py` (paramètres mesurés pendant le cadrage : demi-vie 120 jours, écart-type a priori 7 buts, bruit 4 buts),
+refixés par `tune.py` (section suivante).
+
+## Paramètres retenus
+
+`tune.py` (1 496 matchs relus le 2026-12-18, 31 joueurs) rejoue la fonction `margin_strict` : celle de `margin`, mais
+chaque match ne voit que les matchs **strictement antérieurs** (ceux du même instant ne se voient pas) et l'écart de
+buts est plafonné à ±20, comme le code Java.
+
+- **Grille finale** : demi-vie {60, 90, 120, 180, 240, 480, 5000} jours × écart-type a priori {5, 7, 10, 14, 20}
+  buts × bruit {2,5 ; 3 ; 3,5 ; 4 ; 4,5 ; 5 ; 6} buts. Aucune valeur retenue n'est au bord de la grille.
+- **Protocole** (réglage sur les seules saisons passées, score sur la suivante, 1 088 matchs des 5 dernières
+  saisons) : Brier 0,1772, favori annoncé à 70,7 % pour 72,8 % de victoires réelles.
+- **Valeurs de production** (plus petit log-loss moyen sur tous les matchs) : **demi-vie 90 jours, écart-type a priori
+  7 buts, bruit 4 buts** ; Brier 0,1765 sur les 5 dernières saisons. Elles sont les constantes de `tune.py`, copiées
+  dans `WinChanceCalculatorServiceDefault`.
+- **Valeurs de référence** : `reference.py` calcule avec ces constantes les probabilités brutes du scénario figé
+  (10 matchs inventés), recopiées dans `TestWinChanceScenario`.
 
 ## Contrôles des personas du cadrage
 
