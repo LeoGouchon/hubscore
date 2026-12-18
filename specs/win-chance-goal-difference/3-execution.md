@@ -13,6 +13,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 2** : faite. Commit `feat(kicker): add kicker_match_win_chances table`. Vérification : `./mvnw -B test` →
   BUILD SUCCESS, 192 tests, 0 échec, 0 erreur, 0 ignoré (`KickerMatchWinChanceRepositoryTests` 3/3,
   `KickerMatchRepositoryTests` 7/7 sur PostgreSQL).
+- **Tâche 3** : faite. Commit `feat(kicker): add goal difference win chance calculator`. Vérification : `./mvnw -B test`
+  → BUILD SUCCESS, 202 tests, 0 échec, 0 erreur, 0 ignoré (`WinChanceCalculatorServiceDefaultTests` 10/10, dont les
+  10 valeurs de `reference.py` à 1e-6).
 
 ## Décisions
 
@@ -23,10 +26,17 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 2** : dans `KickerMatchRepositoryTests`, appel qualifié `TestKickerMatchRows.insertMatch` (la méthode locale
   `insertMatch` masque l'import statique) ; identifiants fixes `…0001` à `…0004` pour que l'ordre des UUID soit le même
   en Java et en PostgreSQL.
+- **Tâche 3** : `TestWinChanceScenario` ajoute deux aides, `scenarioMatch(n)` et `history()`, au contrat du plan ;
+  `normalCdf` teste `!(|x| <= 8)` au lieu de `|x| > 8` pour qu'un `NaN` ne boucle pas sans fin ; les matrices sont
+  remplies seulement sur les joueurs de chaque match (2 à 4 termes), même résultat qu'en dense.
 
 ## Raccourcis
 
 Chaque commentaire `shortcut:` laissé dans le code :
+
+- `src/main/java/com/leogouchon/hubscore/kicker_match_service/service/impl/WinChanceCalculatorServiceDefault.java:31` :
+  calcul direct en O(n²) sur un recalcul complet ; passer à une mise à jour incrémentale au-delà d'environ 10 000
+  matchs (mesure des 3 s pendant Vérifier).
 
 ## Bilan
 
