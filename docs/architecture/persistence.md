@@ -23,6 +23,7 @@ Le schéma PostgreSQL, sa gestion par Flyway, et les différentes façons dont l
 | `kicker_elo`                  | `KickerElo`                | ELO global par (match, joueur) : avant, après, variation           |
 | `kicker_elo_seasonal`         | `KickerEloSeasonal`        | idem pour l'ELO de la saison (année, trimestre)                    |
 | `kicker_match_access_codes`   | `KickerMatchAccessCode`    | codes d'accès pour créer un match sans compte                      |
+| `kicker_match_win_chances`    | `KickerMatchWinChances`    | chance de victoire de l'équipe A par match (clé `match_id`, bornée entre 0,01 et 0,99), recalculée à chaque écriture de match et au démarrage |
 | `kicker_player_achievements`  | `KickerPlayerAchievements` | succès d'un joueur : code du succès, valeur actuelle, `@Version`   |
 | `kicker_player_achievement_levels` | (`@ElementCollection`) | niveaux obtenus d'un succès et leur date (`TIMESTAMP WITH TIME ZONE`) |
 | `mv_player_match_facts`       | (vue matérialisée)         | une ligne par joueur et par match : partenaire, adversaires, score |

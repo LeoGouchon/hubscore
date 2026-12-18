@@ -2,6 +2,8 @@ package com.leogouchon.hubscore.kicker_match_service.repository;
 
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.GlobalStatsResponseProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.LastKickerEloByDateProjection;
+import com.leogouchon.hubscore.kicker_match_service.repository.projection.WinChanceMatchProjection;
+import com.leogouchon.hubscore.testutil.TestKickerMatchRows;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -15,7 +17,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,6 +27,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 // Ignore a local ./config/application.yml (dev profile, seed data) so the test runs as in CI.
 @DataJpaTest(properties = "spring.config.location=classpath:/")
@@ -121,6 +126,42 @@ class KickerMatchRepositoryTests {
         Map<UUID, LastKickerEloByDateProjection> lastWeek = lastWeekStats();
 
         assertThat(lastWeek.get(player).getRank()).isEqualTo(1);
+    }
+
+    // Inserted in reverse order, so that the query has to sort; ids chosen so that UUID and text orders agree.
+    @Test
+    void should_read_all_matches_for_win_chance_in_chronological_order() {
+        UUID a = insertPlayer("A", 1500);
+        UUID b = insertPlayer("B", 1500);
+        UUID c = insertPlayer("C", 1500);
+        UUID d = insertPlayer("D", 1500);
+        UUID doubles = UUID.fromString("00000000-0000-0000-0000-000000000004");
+        UUID singles = UUID.fromString("00000000-0000-0000-0000-000000000003");
+        UUID sameInstantFirst = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID sameInstantSecond = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        LocalDateTime playedAt = LocalDateTime.of(2026, 4, 1, 12, 0);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, sameInstantSecond, playedAt.plusDays(2), b, null, c, null, 10, 9);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, sameInstantFirst, playedAt.plusDays(2), d, null, a, null, 10, 0);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, singles, playedAt.plusDays(1), c, null, a, null, 6, 10);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, doubles, playedAt, a, b, c, d, 10, -3);
+
+        List<WinChanceMatchProjection> matches = repository.findAllForWinChance();
+
+        assertThat(matches)
+                .extracting(WinChanceMatchProjection::getMatchId, WinChanceMatchProjection::getPlayedAt,
+                        WinChanceMatchProjection::getScoreA, WinChanceMatchProjection::getScoreB,
+                        WinChanceMatchProjection::getPlayer1AId, WinChanceMatchProjection::getPlayer2AId,
+                        WinChanceMatchProjection::getPlayer1BId, WinChanceMatchProjection::getPlayer2BId)
+                .containsExactly(
+                        tuple(doubles, instant(playedAt), 10, -3, a, b, c, d),
+                        tuple(singles, instant(playedAt.plusDays(1)), 6, 10, c, null, a, null),
+                        tuple(sameInstantFirst, instant(playedAt.plusDays(2)), 10, 0, d, null, a, null),
+                        tuple(sameInstantSecond, instant(playedAt.plusDays(2)), 10, 9, b, null, c, null)
+                );
+    }
+
+    private static Instant instant(LocalDateTime dateTime) {
+        return dateTime.atZone(ZoneId.systemDefault()).toInstant();
     }
 
     private Map<UUID, LastKickerEloByDateProjection> lastWeekStats() {

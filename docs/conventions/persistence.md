@@ -36,7 +36,8 @@ Une entité garde ses règles : on ne la met pas dans un état invalide de l'ext
   (`KickerMatches` vérifie 1 contre 1 ou 2 contre 2, des joueurs distincts et un score de 10).
 - Nom au pluriel comme la table ([project-structure.md](project-structure.md)), `@Table(name = ...)` explicite,
   `@Column(name = ...)` quand le nom Java diffère.
-- Identifiant `UUID` généré (`@GeneratedValue`), `updatable = false`.
+- Identifiant `UUID` généré (`@GeneratedValue`), `updatable = false`. Exception : une table dérivée à une ligne par
+  match a pour clé `match_id` (aussi clé étrangère), sans identifiant généré (`kicker_match_win_chances`).
 - Enums stockés en texte (`@Enumerated(EnumType.STRING)`), jamais en ordinal, avec un `CHECK` en base.
 - Instants : champ `Instant` sur une colonne `TIMESTAMP WITH TIME ZONE` (valeur absolue, quel que soit le fuseau du
   serveur) ; jour sans heure : `LocalDate` sur `DATE`. Valeur par défaut posée par le code (`Clock`) ou par la base,

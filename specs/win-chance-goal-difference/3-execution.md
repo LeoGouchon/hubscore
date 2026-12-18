@@ -10,6 +10,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 1** : faite. Commit `docs(specs): tune win chance parameters for win-chance-goal-difference`. Vérification :
   `python tune.py` (1 496 matchs) → production demi-vie 90 j, écart-type a priori 7, bruit 4, aucune au bord de la
   grille ; Brier du protocole 0,1772 ≤ 0,180 ; `python reference.py` → S1 = S2 = 0,5000000000.
+- **Tâche 2** : faite. Commit `feat(kicker): add kicker_match_win_chances table`. Vérification : `./mvnw -B test` →
+  BUILD SUCCESS, 192 tests, 0 échec, 0 erreur, 0 ignoré (`KickerMatchWinChanceRepositoryTests` 3/3,
+  `KickerMatchRepositoryTests` 7/7 sur PostgreSQL).
 
 ## Décisions
 
@@ -17,6 +20,9 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 
 - **Tâche 1** : `tune.py` importe seulement `R, y, n, Q, qi, L, brier` de `variants` (au lieu de `*`) ; évite de masquer
   ses propres noms (`d`, `te`, `p`) ; aucun effet sur le résultat.
+- **Tâche 2** : dans `KickerMatchRepositoryTests`, appel qualifié `TestKickerMatchRows.insertMatch` (la méthode locale
+  `insertMatch` masque l'import statique) ; identifiants fixes `…0001` à `…0004` pour que l'ordre des UUID soit le même
+  en Java et en PostgreSQL.
 
 ## Raccourcis
 
