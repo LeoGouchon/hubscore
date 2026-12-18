@@ -25,6 +25,9 @@ python tune.py          # grille étendue, paramètres de production (~2 min)
 python reference.py     # probabilités brutes du scénario figé du test Java
 ```
 
+`fetch.mjs` prend en arguments l'URL de base de l'API et le fichier de sortie (`node fetch.mjs http://localhost:8080
+data/local.json`) ; sans argument, il lit la production et écrit `data/matches.json`.
+
 Protocole commun : chaque match est prédit avec les seuls matchs précédents ; pour chacune des 5 dernières saisons,
 les réglages sont choisis sur les saisons qui la précèdent. La méthode retenue est la fonction `margin` de
 `methods.py` (paramètres mesurés pendant le cadrage : demi-vie 120 jours, écart-type a priori 7 buts, bruit 4 buts),
@@ -45,6 +48,26 @@ buts est plafonné à ±20, comme le code Java.
   dans `WinChanceCalculatorServiceDefault`.
 - **Valeurs de référence** : `reference.py` calcule avec ces constantes les probabilités brutes du scénario figé
   (10 matchs inventés), recopiées dans `TestWinChanceScenario`.
+
+## Rejeu (Vérifier)
+
+Rejoue les vrais matchs dans l'API locale et compare les chances qu'elle publie au calcul Python. ⚠️ **La base locale
+de `make dev` est écrasée** (joueurs, matchs, comptes, ELO) ; aucune donnée ne quitte le poste et les noms des joueurs
+sont remplacés par « Player <n> ».
+
+```bash
+node fetch.mjs                                    # matchs de production -> data/matches.json
+python load_local.py data/matches.json            # -> data/load_local.sql
+make build && make dev                            # depuis la racine du dépôt, API à jour sur http://localhost:8080
+docker compose exec -T db psql -U hubscore -d hubscore < specs/win-chance-goal-difference/analysis/data/load_local.sql
+docker compose restart backend                    # les chances sont recalculées au démarrage
+node fetch.mjs http://localhost:8080 data/local.json
+python check.py data/local.json                   # écart <= 1e-6, 0 chance vide, Brier <= 0,180 (0,205 avant)
+make rebuild                                      # depuis la racine : retrouve la base de dev
+```
+
+`check.py` affiche l'écart maximal entre les chances publiées et `margin_strict` (bornée entre 0,01 et 0,99), le
+nombre de chances vides et le Brier des chances publiées sur les 5 dernières saisons (trimestres civils en UTC).
 
 ## Contrôles des personas du cadrage
 

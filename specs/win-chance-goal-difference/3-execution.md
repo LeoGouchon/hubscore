@@ -25,6 +25,11 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   → BUILD SUCCESS, 224 tests, 0 échec, 0 erreur, 0 ignoré (`KickerMatchControllerTests` 4/4 filtres actifs,
   `KickerMatchServiceDefaultTests` 7/7, `KickerMatchServiceDefaultWinChanceTests` 7/7) ; `grep -n
   "WeightedElo\|EloCalculatorService" …/KickerMatchServiceDefault.java` → aucune occurrence.
+- **Tâche 7** : faite, étape 5 **non vérifiée**. Commit `docs(specs): add win chance replay scripts for
+  win-chance-goal-difference`. Vérification : contrôle hors ligne sur `data/matches.json` (production, anciennes
+  chances) : `python check.py` → 1 496 matchs, 0 chance vide, Brier 0,2055 sur les 1 088 matchs des 5 dernières
+  saisons (0,205 attendu pour l'ancienne chance) ; `python load_local.py` → 31 joueurs, 1 496 matchs, aucun nom réel.
+  Aucun fichier Java touché : la preuve `./mvnw -B test` de la tâche 6 (224 tests, 0 échec) vaut pour cet état.
 
 ## Décisions
 
@@ -45,6 +50,10 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   (aucun calcul à la lecture) ; `docs/conventions/testing.md` compte désormais deux tests de controller
   (`KickerAchievementControllerTests` existait déjà, filtres actifs) ; doc : un match sans ligne est renvoyé avec des
   chances `null`.
+- **Tâche 7** : étape 5 (rejeu contre l'API locale de `make dev`) non faite : les ports 5432 et 8080 sont tenus par un
+  `postgres` et un `httpd` natifs (hors Docker, pas un autre worktree), et le profil interdit de changer de port ; le
+  rejeu réel est de toute façon prévu dans Vérifier (critère « rejeu unique »), qui demandera de libérer ces ports.
+  Le README fait `make build && make dev` (et non `make dev` seul, qui garde une image périmée).
 
 ## Raccourcis
 
