@@ -65,7 +65,7 @@ Toute écriture de match passe par la façade `KickerEloRecalculationService`, q
   les ELO courants par `PlayerService` (un joueur sans match revient à 1500). La façade recalcule ensuite la chance de
   victoire de tous les matchs, puis réévalue les succès de **tous** les joueurs. Le tout tient dans une seule transaction ; la vue matérialisée est rafraîchie après le commit.
 
-L'ordre des matchs est celui de `created_at`. Un match ne peut pas être inséré dans le passé.
+L'ordre des matchs est celui de `created_at`, puis de `id` pour les matchs enregistrés au même instant. Un match ne peut pas être inséré dans le passé.
 
 ## Chance de victoire
 

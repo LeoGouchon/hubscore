@@ -128,3 +128,27 @@ matchs relus restent dans `analysis/data/` (ignoré par Git), avec le script de 
   pendant l'implémentation : `elo-and-stats.md` (chance de victoire, « Visibilité de l'ELO »), `persistence.md`
   (architecture et conventions), `testing.md`, `glossary.md`, ADR 0009 au sommaire. Aucun fichier de doc du diff ne
   dépasse 200 lignes (le plus long : `glossary.md`, 155).
+
+## Corrections après validation
+
+À la demande de l'utilisateur, après la validation du rapport, les points ajoutés à la dette pendant cette phase ont
+été corrigés, sauf le raccourci O(n²) : il est assumé tant que le recalcul reste sous le seuil (0,22 s aujourd'hui), et
+passer en incrémental est un vrai chantier.
+
+| Point de dette | Correction | Preuve |
+| -------------- | ---------- | ------ |
+| Ordre des matchs du même instant (P1) | `547b225` : tri par `created_at` puis `id` dans le recalcul de l'ELO (`getAllByOrderByCreatedAtAsc`) et dans la liste (`getMatches`) | `should_read_matches_for_elo_recalculation_by_date_then_id` (PostgreSQL ; échoue sans le départage), `should_sort_matches_by_date_then_id_when_listing` ; `make dev` sur les 1 502 matchs réels : relecture paginée à 1 502 identifiants uniques (1 475 avant) ; référence ELO inchangée et verte |
+| Refus de `@PreAuthorize` en `400` (P1) | `8e669cf` : `GlobalExceptionHandler.rethrowSecurityException` relance `AccessDeniedException` et `AuthenticationException` (ADR 0006) ; `spring-security-test` ajouté en scope `test` (recette de `add-an-endpoint.md`) | `KickerMatchControllerTests` : `USER` → `403` sur `DELETE` et `recalculate-elo` (`400` sans le handler), `ADMIN` → `204`, sans jeton → `401` ; `make dev`, jeton `USER` réel → `403`, `403`, sans jeton `401` |
+| Javadoc et test du poids des duos (P3) | `08183c0` : Javadoc « between 0 and 1 … clamp it before publishing » ; `[A, A]` contre `[B, B]` vaut `[A]` contre `[B]` à 1e-12 | le test échoue avec un poids de 1 par joueur |
+| Procédure de rejeu (Outillage) | `6ecbc57` : `make rebuild`, `COMPOSE_PROJECT_NAME` exporté, contrôle `unique` = `n` | procédure rejouée telle qu'écrite : 1 502 matchs uniques, écart 3,9e-15, Brier 0,1768, 0 chance vide |
+
+- **Preuve automatique** : `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 230 tests, 0 échec, 0 erreur,
+  0 ignoré.
+- **Contrat** : un refus de droits sort désormais en `403` au lieu de `400`. kicker-app ne teste nulle part le statut
+  d'un refus (sa page « 403 » est une protection de route côté interface) : aucun impact.
+- **Effet en production** : au premier recalcul après le déploiement, l'ELO des 98 matchs importés au même instant
+  peut changer une dernière fois (ordre désormais fixé par `id`), puis il ne bouge plus d'un recalcul à l'autre.
+- **Dette** : les trois lignes correspondantes sont retirées de `docs/tech-debt.md`, et la ligne « Tests » est mise à
+  jour (droits testés sur `KickerMatchController`). Doc : `overview.md` (tableau des erreurs), `api-design.md` et
+  `testing.md` (états), `add-an-endpoint.md`, `elo-and-stats.md` et `api.md` (ordre date puis `id`).
+- Ces corrections n'ont pas eu de revue indépendante : `/code-review` avant la PR est recommandé.

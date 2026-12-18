@@ -65,7 +65,8 @@ Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.m
 - `filter.operator` (`AND`, `OR`) et `filter.groups[i].operator` (`AND`, `OR`, `WITH`, `AGAINST`) avec
   `filter.groups[i].playerIds[j]` : filtre avancé ; `WITH` et `AGAINST` prennent exactement deux joueurs distincts ;
 - `date` : un jour (timestamp en millisecondes), interprété dans le fuseau `Europe/Paris` ;
-- `dateOrder` : `ascend` (défaut) ou `descend`.
+- `dateOrder` : `ascend` (défaut) ou `descend`, sur la date puis l'`id` (pages stables même pour des matchs du même
+  instant).
 
 **Match en réponse** (`KickerMatchResponseDTO`) : joueurs (avec ELO global et saisonnier avant match s'ils sont
 visibles), scores, `eloWinTeamA` / `eloWinTeamB` (variation signée de chaque équipe), `winChanceTeamA` /

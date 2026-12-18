@@ -28,7 +28,6 @@ nettoyage.
 | Coupure « semaine dernière » construite avec `Calendar.getInstance()`, qui dépend de la locale de la JVM : avec une semaine qui commence le dimanche, un dimanche, la coupure tombe le lundi **suivant** et `rankLastWeek` / `eloLastWeek` valent les valeurs actuelles | `KickerStatServiceDefault.getGlobalStats`, `getSeasonStats` | `LocalDate` + `TemporalAdjusters.previousOrSame(MONDAY)` depuis le `Clock` ; test un dimanche |
 | `lastMatches` d'un classement de saison non filtré par saison : `/season/{year}/{quarter}` renvoie les 5 derniers matchs tous temps confondus | `KickerStatServiceDefault.getSeasonStats` (`getLastFiveResultsByPlayerId`) | Filtrer par saison (requête groupée, voir la ligne N+1) |
 | Secret de provisioning comparé avec `String.equals` (comparaison non constante) | `user_service/controller/IdentityProvisioningController.java` | `MessageDigest.isEqual` |
-| Ordre des matchs enregistrés au même instant non garanti : le recalcul de l'ELO et la pagination trient par `created_at` seul (98 matchs importés partagent le même instant), l'ELO de ces matchs peut changer d'un recalcul à l'autre, et la liste paginée peut renvoyer un match sur deux pages et en omettre un autre (constaté en `make dev` le 2026-12-18 : 1 475 identifiants uniques sur 1 502 matchs relus page à page). La chance de victoire n'est pas touchée (matchs du même instant sans effet mutuel) | `KickerMatchRepository.getAllByOrderByCreatedAtAsc`, `KickerMatchServiceDefault.getMatches` | Trier aussi par `id` ; test de deux recalculs identiques avec des matchs du même instant |
 | Fiche ou duo d'un joueur introuvable : `RuntimeException` (400) ou `.get()` sur un `Optional` vide | `KickerStatServiceDefault.getPlayerStats`, `getDuoStats` | Lever `PlayerNotFoundException` (existe désormais, traduite en `404`) ; pas de `.get()` |
 
 ## P2 : migration vers les conventions
@@ -76,7 +75,6 @@ nettoyage.
 | `package.json` avec description et script `test` factices (sert seulement à semantic-release) | `package.json` | Nettoyer |
 | Pas d'index sur `player_id` dans `kicker_elo` et `kicker_elo_seasonal` (création d'un match, liste des matchs) | migrations `V7`, `V10` | Migration d'index dans une PR dédiée |
 | Chance de victoire recalculée directement pour chaque match (`shortcut:`) : coût en O(n²) sur un recalcul complet, 0,22 s pour 1 502 matchs (mesuré le 2026-12-18) | `kicker_match_service/service/impl/WinChanceCalculatorServiceDefault.java` | Mise à jour incrémentale quand l'historique approche 10 000 matchs, ou si le recalcul complet dépasse 3 s |
-| Calcul de la chance de victoire : la Javadoc promet une valeur « strictly between 0 and 1 » alors que `normalCdf` rend exactement 0 ou 1 au-delà de 8 écarts-types (la borne avant stockage protège la valeur publiée) ; le test `should_weigh_each_player_of_a_pair_by_half` passerait aussi avec un poids de 1 par joueur | `kicker_match_service/service/WinChanceCalculatorService.java`, `WinChanceCalculatorServiceDefaultTests` | Corriger la Javadoc avant l'endpoint de prédiction ; vérifier que `[A, A]` contre `[B, B]` vaut `[A]` contre `[B]` |
 
 ## Outillage
 
@@ -89,5 +87,4 @@ nettoyage.
 | Aucun formateur ni analyse statique | Spotless (ou Checkstyle) en CI |
 | La CI ne construit pas l'image Docker sur les PR | Ajouter un `docker build` au workflow de tests |
 | Limite de 200 lignes contrôlée uniquement pour les écritures de Claude Code | Le hook vit dans le plugin `gouchon` : ajouter un contrôle en CI pour `docs/**/*.md` |
-| Procédure de rejeu de `specs/win-chance-goal-difference/analysis/README.md` fausse dans un worktree : `make build && make dev` échoue sur une base antérieure à V22, `docker compose exec` sans `COMPOSE_PROJECT_NAME` ne trouve pas les conteneurs, la relecture paginée duplique les matchs du même instant | `make rebuild`, `COMPOSE_PROJECT_NAME` exporté, relecture de chaque match par son détail |
 | Vérification par rôle manuelle faute de jeton de test en local | Documenter comment obtenir un jeton de test depuis l'identity server de dev |
