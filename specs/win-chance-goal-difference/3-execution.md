@@ -16,6 +16,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 3** : faite. Commit `feat(kicker): add goal difference win chance calculator`. Vérification : `./mvnw -B test`
   → BUILD SUCCESS, 202 tests, 0 échec, 0 erreur, 0 ignoré (`WinChanceCalculatorServiceDefaultTests` 10/10, dont les
   10 valeurs de `reference.py` à 1e-6).
+- **Tâche 4** : faite. Commit `feat(kicker): store win chance of matches`. Vérification : `./mvnw -B test` → BUILD
+  SUCCESS, 207 tests, 0 échec, 0 erreur, 0 ignoré (`KickerWinChanceServiceDefaultTests` 5/5).
 
 ## Décisions
 
