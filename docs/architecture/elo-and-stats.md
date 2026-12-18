@@ -10,7 +10,11 @@ et statistiques.
   `SeasonalKickerEloService.java` (`@Qualifier("seasonalEloService")`) : deux implémentations de `KickerEloService`.
 - `kicker_match_service/service/impl/KickerEloRecalculationServiceDefault.java` : façade, point d'entrée unique de
   toute écriture de match (création, suppression, recalcul) : appelle chaque `KickerEloService` dans l'ordre de leur
-  `@Order` (global puis saisonnier), évalue les succès ([achievements.md](achievements.md)), rafraîchit la vue.
+  `@Order` (global puis saisonnier), calcule la chance de victoire, évalue les succès ([achievements.md](achievements.md)),
+  rafraîchit la vue.
+- `kicker_match_service/service/impl/WinChanceCalculatorServiceDefault.java` : calcul de la chance de victoire et ses
+  paramètres ; `KickerWinChanceServiceDefault.java` : borne et stockage dans `kicker_match_win_chances`.
+- `kicker_match_service/scheduling/KickerWinChanceScheduler.java` : recalcul des chances au démarrage.
 - `kicker_match_service/service/impl/KickerMatchServiceDefault.java` : création, suppression, lecture des matchs.
 - `kicker_match_service/service/KickerEloVisibilityRules.java` : `MIN_RANKED_MATCHES = 10`,
   `ACTIVE_PLAYER_WINDOW_DAYS = 90`.
@@ -46,10 +50,10 @@ L'ELO courant de chaque joueur est aussi copié dans `player_kicker_informations
 Toute écriture de match passe par la façade `KickerEloRecalculationService`, qui enchaîne les données dérivées.
 
 - **Création** (connecté ou par code d'accès) : le match est enregistré, puis la façade (`handleMatchCreated`) calcule
-  l'ELO global puis saisonnier de ce match, dans la même transaction. Après le commit, elle évalue les succès des
+  l'ELO global puis saisonnier de ce match, puis sa chance de victoire, dans la même transaction. Après le commit, elle évalue les succès des
   joueurs du match (dans une nouvelle transaction : un échec est journalisé et ne retire pas le match), puis rafraîchit
   la vue matérialisée.
-- **Suppression** (admin) : le match est supprimé (ses lignes d'ELO avec lui, `ON DELETE CASCADE`), puis le recalcul
+- **Suppression** (admin) : le match est supprimé (ses lignes d'ELO et sa chance avec lui, `ON DELETE CASCADE`), puis le recalcul
   complet est relancé dans la même transaction : si le recalcul ou la réévaluation des succès échoue, le match n'est
   pas supprimé.
 - **Recalcul complet** (admin, `POST /api/v1/kicker/matches/recalculate-elo`, au démarrage en profil `dev` et à chaque
@@ -58,10 +62,34 @@ Toute écriture de match passe par la façade `KickerEloRecalculationService`, q
   lectures continuent. Elle lit ensuite tous les matchs une fois, dans l'ordre chronologique, et les passe à chaque
   implémentation de `KickerEloService`. Chacune fait sa passe en mémoire (ELO courant de chaque
   joueur, par saison pour le saisonnier), efface sa table en une requête, réinsère ses lignes par lots JDBC et écrit
-  les ELO courants par `PlayerService` (un joueur sans match revient à 1500). La façade réévalue ensuite les succès de
-  **tous** les joueurs. Le tout tient dans une seule transaction ; la vue matérialisée est rafraîchie après le commit.
+  les ELO courants par `PlayerService` (un joueur sans match revient à 1500). La façade recalcule ensuite la chance de
+  victoire de tous les matchs, puis réévalue les succès de **tous** les joueurs. Le tout tient dans une seule transaction ; la vue matérialisée est rafraîchie après le commit.
 
 L'ordre des matchs est celui de `created_at`. Un match ne peut pas être inséré dans le passé.
+
+## Chance de victoire
+
+Chaque match porte la chance de victoire de chaque équipe avant le match, distincte du résultat attendu de l'ELO
+([ADR 0009](../decisions/0009-chance-de-victoire-ecart-de-buts.md)).
+
+- **Méthode** : chaque joueur a une **force**, l'écart de buts qu'il apporte à son équipe face à un joueur moyen
+  (jamais exposée). Les forces sont estimées ensemble par une régression bayésienne (ridge) sur l'écart de buts des
+  matchs passés, pondérés par un oubli exponentiel ; une équipe de deux vaut la moyenne de ses joueurs. La chance de
+  l'équipe A est la probabilité que l'écart attendu soit en sa faveur, compte tenu de l'incertitude (loi normale).
+- **Paramètres** (constantes de `WinChanceCalculatorServiceDefault`, réglés par
+  `specs/win-chance-goal-difference/analysis/tune.py`) : demi-vie de l'oubli 90 jours, écart-type a priori de la force
+  7 buts, bruit sur l'écart de buts 4 buts.
+- **Données** : tous les matchs **strictement antérieurs** (`created_at` plus petit), même sans joueur commun ; des
+  matchs du même instant ne se voient pas. Aucun seuil de 10 matchs, aucune remise à zéro par saison, aucun avantage à
+  l'équipe A. Écart de buts plafonné à ±20 (protège d'une faute de frappe). Un joueur sans historique vaut un joueur
+  moyen : un match entre joueurs tous nouveaux vaut 50 % / 50 %.
+- **Stockage** : la chance de l'équipe A, bornée entre 0,01 et 0,99, est écrite dans `kicker_match_win_chances` ; celle
+  de B vaut `1 - A`. Elle est calculée à la création (dans la transaction de l'ELO), recalculée pour tous les matchs à
+  la suppression et au recalcul, et à chaque démarrage (`KickerWinChanceScheduler`, hors profil `test`) :
+  `recalculateWinChances` verrouille les écritures de match et réécrit toutes les chances sans l'ELO ; un échec est
+  journalisé, l'application démarre et garde les valeurs précédentes.
+- **Créations simultanées** (limite connue) : deux matchs sans joueur commun peuvent être créés en même temps ; la
+  chance du second peut alors ignorer le premier, avec un effet minime, jusqu'au prochain recalcul ou démarrage.
 
 ## Visibilité de l'ELO
 

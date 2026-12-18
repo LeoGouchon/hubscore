@@ -5,6 +5,7 @@ import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchReposi
 import com.leogouchon.hubscore.kicker_match_service.service.KickerAchievementEvaluationService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerEloRecalculationService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerEloService;
+import com.leogouchon.hubscore.kicker_match_service.service.KickerWinChanceService;
 import com.leogouchon.hubscore.kicker_match_service.service.PlayerMatchFactsViewService;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import lombok.extern.slf4j.Slf4j;
@@ -27,15 +28,18 @@ public class KickerEloRecalculationServiceDefault implements KickerEloRecalculat
     private final List<KickerEloService> eloServices;
     private final PlayerMatchFactsViewService playerMatchFactsViewService;
     private final KickerAchievementEvaluationService achievementEvaluationService;
+    private final KickerWinChanceService winChanceService;
 
     public KickerEloRecalculationServiceDefault(KickerMatchRepository matchRepository,
                                                 List<KickerEloService> eloServices,
                                                 PlayerMatchFactsViewService playerMatchFactsViewService,
-                                                KickerAchievementEvaluationService achievementEvaluationService) {
+                                                KickerAchievementEvaluationService achievementEvaluationService,
+                                                KickerWinChanceService winChanceService) {
         this.matchRepository = matchRepository;
         this.eloServices = eloServices;
         this.playerMatchFactsViewService = playerMatchFactsViewService;
         this.achievementEvaluationService = achievementEvaluationService;
+        this.winChanceService = winChanceService;
     }
 
     @Override
@@ -44,6 +48,7 @@ public class KickerEloRecalculationServiceDefault implements KickerEloRecalculat
         matchRepository.lockForEloRecalculation();
         List<KickerMatches> matches = matchRepository.getAllByOrderByCreatedAtAsc();
         eloServices.forEach(eloService -> eloService.recalculateAll(matches));
+        winChanceService.recalculateAll();
         achievementEvaluationService.evaluateAllPlayers();
         playerMatchFactsViewService.refreshAfterCommit();
     }
@@ -57,9 +62,17 @@ public class KickerEloRecalculationServiceDefault implements KickerEloRecalculat
                 .map(Players::getId)
                 .collect(Collectors.toSet());
         eloServices.forEach(eloService -> eloService.calculateElo(match));
+        winChanceService.calculateWinChance(match);
         // Registered before the view refresh, whose failure would interrupt the callbacks registered after it.
         evaluatePlayersAfterCommit(match.getId(), playerIds);
         playerMatchFactsViewService.refreshAfterCommit();
+    }
+
+    @Override
+    @Transactional
+    public void recalculateWinChances() {
+        matchRepository.lockForEloRecalculation();
+        winChanceService.recalculateAll();
     }
 
     private void evaluatePlayersAfterCommit(UUID matchId, Set<UUID> playerIds) {

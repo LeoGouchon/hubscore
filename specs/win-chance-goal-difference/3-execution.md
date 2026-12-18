@@ -18,6 +18,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   10 valeurs de `reference.py` à 1e-6).
 - **Tâche 4** : faite. Commit `feat(kicker): store win chance of matches`. Vérification : `./mvnw -B test` → BUILD
   SUCCESS, 207 tests, 0 échec, 0 erreur, 0 ignoré (`KickerWinChanceServiceDefaultTests` 5/5).
+- **Tâche 5** : faite. Commit `feat(kicker): recalculate win chances on match writes and at startup`. Vérification :
+  `./mvnw -B test` → BUILD SUCCESS, 216 tests, 0 échec, 0 erreur, 0 ignoré (`KickerMatchServiceDefaultWinChanceTests`
+  5/5 et `KickerMatchServiceDefaultEloRecalculationTests` 3/3 sur PostgreSQL, façade 8/8, scheduler 2/2).
 
 ## Décisions
 
@@ -31,6 +34,9 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 3** : `TestWinChanceScenario` ajoute deux aides, `scenarioMatch(n)` et `history()`, au contrat du plan ;
   `normalCdf` teste `!(|x| <= 8)` au lieu de `|x| > 8` pour qu'un `NaN` ne boucle pas sans fin ; les matrices sont
   remplies seulement sur les joueurs de chaque match (2 à 4 termes), même résultat qu'en dense.
+- **Tâche 5** : la ligne de dette « ordre des matchs du même instant » est en P1 (l'ELO de ces matchs peut changer
+  d'un recalcul à l'autre) ; le test d'échec à la création vérifie aussi qu'aucun rappel après commit n'est
+  enregistré (succès non programmés).
 
 ## Raccourcis
 

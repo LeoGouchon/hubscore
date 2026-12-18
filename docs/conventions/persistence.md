@@ -92,10 +92,10 @@ dans `getGlobalStats`, `getSeasonStats` et `getDuoStats`.
 
 ## Données dérivées
 
-L'ELO (`kicker_elo`, `kicker_elo_seasonal`, `player_kicker_informations`), les succès
-(`kicker_player_achievements`) et la vue `mv_player_match_facts` dérivent des matchs. Toute écriture sur
-`kicker_matches` passe par **une façade unique**, `KickerEloRecalculationService`, qui met à jour l'ELO global, l'ELO
-saisonnier, les succès, puis rafraîchit la vue après le commit. Un appelant n'enchaîne pas lui-même les implémentations,
+L'ELO (`kicker_elo`, `kicker_elo_seasonal`, `player_kicker_informations`), la chance de victoire
+(`kicker_match_win_chances`), les succès (`kicker_player_achievements`) et la vue `mv_player_match_facts` dérivent des
+matchs. Toute écriture sur `kicker_matches` passe par **une façade unique**, `KickerEloRecalculationService`, qui met à
+jour l'ELO global, l'ELO saisonnier, la chance de victoire, les succès, puis rafraîchit la vue après le commit. Un appelant n'enchaîne pas lui-même les implémentations,
 l'évaluation des succès ni le rafraîchissement ([project-structure.md](project-structure.md#plusieurs-implémentations)).
 Une nouvelle donnée dérivée s'ajoute dans la façade, pas chez ses appelants.
 
