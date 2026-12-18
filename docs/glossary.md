@@ -52,7 +52,8 @@ L'un des deux camps d'un match, composé d'un ou deux joueurs. Le match est donc
 _À éviter_ : team (c'est un autre concept), côté.
 
 **Score** (`scoreA`, `scoreB`) :
-Le nombre de buts de chaque équipe. L'un des deux vaut exactement 10.
+Le nombre de buts de chaque équipe. L'un des deux vaut exactement 10 ; l'autre peut être négatif, jusqu'à −10
+(règle de bar).
 
 **Partenaire** (`PartnerStatsDTO`) :
 Un joueur qui était dans la même équipe qu'un autre joueur pendant un match.
@@ -82,8 +83,9 @@ L'ELO calculé sur tous les matchs depuis le début.
 L'ELO calculé uniquement sur les matchs d'une saison ; il repart de la valeur de départ à chaque saison.
 
 **Recalcul de l'ELO** (`recalculateElo`) :
-L'opération qui efface puis recalcule l'ELO global et l'ELO saisonnier de tous les joueurs à partir de tous les
-matchs, dans l'ordre chronologique. Un admin la lance, et la suppression d'un match la déclenche.
+L'opération qui efface puis recalcule l'ELO global et l'ELO saisonnier de tous les joueurs, et la chance de victoire
+de tous les matchs, à partir de tous les matchs, dans l'ordre chronologique. Un admin la lance, et la suppression
+d'un match la déclenche.
 _À éviter_ : recalcul global (confusion avec l'ELO global seul).
 
 **Gain d'ELO** (`eloChange`, `eloWinTeamA`, `eloWinTeamB`) :
@@ -91,7 +93,13 @@ Les points d'ELO gagnés ou perdus par un joueur, ou par chaque joueur d'une éq
 _À éviter_ : delta (seul), points. `deltaElo` est un champ déprécié de l'API.
 
 **Chance de victoire** (`winChanceTeamA`, `winChanceTeamB`) :
-La probabilité de victoire de chaque équipe avant le match, déduite de l'ELO de ses joueurs.
+La probabilité de victoire de chaque équipe avant le match, estimée d'après les écarts de buts des matchs précédents,
+les plus récents comptant davantage. Ce n'est pas le résultat attendu qui sert au calcul de l'ELO.
+
+**Force** (`strength`) :
+L'écart de buts qu'un joueur apporte à son équipe face à un joueur moyen, estimé d'après ses matchs récents. Elle sert
+à la chance de victoire et n'est pas affichée.
+_À éviter_ : niveau, niveau en buts, note, ELO.
 
 **Joueur actif** :
 Un joueur qui a joué au moins un match dans les 90 jours précédant la date de référence.
