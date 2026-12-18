@@ -55,16 +55,26 @@ Rejoue les vrais matchs dans l'API locale et compare les chances qu'elle publie 
 de `make dev` est écrasée** (joueurs, matchs, comptes, ELO) ; aucune donnée ne quitte le poste et les noms des joueurs
 sont remplacés par « Player <n> ».
 
+Depuis ce dossier, puis depuis la racine du dépôt :
+
 ```bash
 node fetch.mjs                                    # matchs de production -> data/matches.json
 python load_local.py data/matches.json            # -> data/load_local.sql
-make build && make dev                            # depuis la racine du dépôt, API à jour sur http://localhost:8080
-docker compose exec -T db psql -U hubscore -d hubscore < specs/win-chance-goal-difference/analysis/data/load_local.sql
+cd ../../..                                       # racine du dépôt
+make rebuild                                      # base neuve (le seed V9999 bloque une migration plus récente)
+export COMPOSE_PROJECT_NAME=hubscore-$(basename "$PWD")   # worktree ; "hubscore" dans le checkout principal
+docker compose exec -T db sh -c 'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < specs/win-chance-goal-difference/analysis/data/load_local.sql
 docker compose restart backend                    # les chances sont recalculées au démarrage
-node fetch.mjs http://localhost:8080 data/local.json
+cd specs/win-chance-goal-difference/analysis
+node fetch.mjs http://localhost:8080 data/local.json   # vérifier "unique" = "n" dans sa sortie
 python check.py data/local.json                   # écart <= 1e-6, 0 chance vide, Brier <= 0,180 (0,205 avant)
-make rebuild                                      # depuis la racine : retrouve la base de dev
+cd ../../.. && make rebuild                       # retrouve la base de dev
 ```
+
+Le `Makefile` exporte lui-même `COMPOSE_PROJECT_NAME` ; un `docker compose` lancé à la main dans un worktree doit le
+recevoir, sinon il ne trouve pas les conteneurs. La relecture paginée est stable depuis que la liste départage par
+`id` les matchs du même instant (98 matchs importés) ; avant, elle en dupliquait et en omettait.
 
 `check.py` affiche l'écart maximal entre les chances publiées et `margin_strict` (bornée entre 0,01 et 0,99), le
 nombre de chances vides et le Brier des chances publiées sur les 5 dernières saisons (trimestres civils en UTC).
