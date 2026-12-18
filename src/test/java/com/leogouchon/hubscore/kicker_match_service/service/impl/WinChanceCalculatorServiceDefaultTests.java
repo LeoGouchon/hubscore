@@ -100,6 +100,9 @@ class WinChanceCalculatorServiceDefaultTests {
 
         assertThat(singles).isGreaterThan(doubles);
         assertThat(doubles).isGreaterThan(0.5);
+        // A pair made of the same player twice weighs that player alone only with a weight of 1/2 each.
+        assertThat(calculator.winChanceTeamA(history, List.of(A, A), List.of(B, B), nextDay))
+                .isCloseTo(singles, within(1e-12));
     }
 
     @Test
