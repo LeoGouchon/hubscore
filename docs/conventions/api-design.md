@@ -110,8 +110,8 @@ controller ne construit pas de réponse d'erreur : le service lève une exceptio
   Jamais de `@ExceptionHandler(RuntimeException.class)` qui renvoie le message brut.
 - Messages en anglais, sans détail interne (nom de table, SQL, trace, nom de classe).
 
-**État** : ⚠️ toute `RuntimeException` sort en `400` avec son message : un refus de `@PreAuthorize` sort donc en `400`
-au lieu de `403`, un doublon en `400` au lieu de `409`, une erreur SQL avec son texte. Les codes d'accès invalides
+**État** : ⚠️ toute `RuntimeException` sort en `400` avec son message : un doublon en `400` au lieu de `409`, une
+erreur SQL avec son texte. Les refus de droits suivent déjà la cible (`rethrowSecurityException` : `403` ou `401`). Les codes d'accès invalides
 sortent en `401`. Les `401` et `403` de Spring Security n'ont pas le format commun. Écart accepté (brief des succès) :
 en attendant l'extension de `ResponseEntityExceptionHandler`, un `@ExceptionHandler` ciblé traduit
 `MethodArgumentTypeMismatchException` en `400` `"Invalid value for parameter '<nom>'"`, sans la valeur saisie ; il

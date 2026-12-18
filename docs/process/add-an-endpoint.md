@@ -111,7 +111,4 @@ void should_forbid_rename_when_user_is_not_moderator() throws Exception {
 `jwt()` vient de `spring-security-test` : il remplace le décodeur **et** le convertisseur de `SecurityConfig`, donc
 le rôle se donne dans le test.
 
-> Aucun test de droits n'existe encore : ce squelette est la cible. Il demande d'ajouter `spring-security-test` au
-> `pom.xml`, et il échouera (`400` au lieu de `403`) tant que `GlobalExceptionHandler` attrape les refus de droits
-> ([../tech-debt.md](../tech-debt.md)). Le premier test de ce type confirme la mise en place et corrige cette recette
-> si besoin.
+> Exemples réels : les tests de droits de `KickerMatchControllerTests` (`spring-security-test` est dans le `pom.xml`).

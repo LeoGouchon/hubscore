@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -37,14 +38,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Security filters active, requests without a token: the routes tested here must be public.
+// Security filters active: without a token, a route must be public; jwt() gives the role of a signed-in user.
 @WebMvcTest(controllers = KickerMatchController.class, properties = "spring.config.location=classpath:/")
 @ActiveProfiles("test")
 @Import(SecurityConfig.class)
@@ -133,6 +137,43 @@ class KickerMatchControllerTests {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Invalid access code"));
+    }
+
+    @Test
+    void should_delete_match_when_user_is_admin() throws Exception {
+        UUID matchId = UUID.randomUUID();
+
+        mockMvc.perform(delete("/api/v1/kicker/matches/{id}", matchId)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isNoContent());
+
+        verify(matchService).deleteMatch(matchId);
+    }
+
+    @Test
+    void should_forbid_match_deletion_when_user_is_not_admin() throws Exception {
+        mockMvc.perform(delete("/api/v1/kicker/matches/{id}", UUID.randomUUID())
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_forbid_elo_recalculation_when_user_is_not_admin() throws Exception {
+        mockMvc.perform(post("/api/v1/kicker/matches/recalculate-elo")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_return_unauthorized_when_deleting_without_token() throws Exception {
+        mockMvc.perform(delete("/api/v1/kicker/matches/{id}", UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(matchService);
     }
 
     private static KickerMatchResponseDTO matchWithWinChance(double winChanceTeamA) {

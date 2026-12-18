@@ -87,9 +87,8 @@ class KickerMatchControllerTests {
 - On vérifie le statut, les champs utiles du JSON (`jsonPath`) et l'appel au service avec les bons arguments.
 
 **État** : ⚠️ deux tests de controller (`KickerMatchControllerTests`, `KickerAchievementControllerTests`), filtres de
-sécurité actifs, requêtes sans jeton sur des routes publiques ; aucun test de droit (`401` ou `403`).
-Un refus de `@PreAuthorize` sort aujourd'hui en `400` ([api-design.md](api-design.md#erreurs)) : le premier test de
-droit échouera tant que `GlobalExceptionHandler` n'est pas corrigé.
+sécurité actifs. Seul `KickerMatchControllerTests` teste des droits (`jwt()` : suppression et recalcul refusés en
+`403` à un `USER`, `401` sans jeton) ; les autres controllers n'en ont pas encore.
 
 ## Tests de requêtes
 
