@@ -1,6 +1,6 @@
 # Journal d'exécution : chance de victoire par l'écart de buts
 
-- **Statut** : à valider (cycle des statuts : `specs/README.md`)
+- **Statut** : terminé (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
