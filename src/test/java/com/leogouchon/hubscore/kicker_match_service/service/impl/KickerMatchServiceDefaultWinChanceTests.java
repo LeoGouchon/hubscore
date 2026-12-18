@@ -1,5 +1,6 @@
 package com.leogouchon.hubscore.kicker_match_service.service.impl;
 
+import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchResponseDTO;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerEloRecalculationService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchService;
@@ -113,6 +114,38 @@ class KickerMatchServiceDefaultWinChanceTests {
 
         matchService.recalculateElo();
         assertThat(winChances().get(created.getId())).isCloseTo(atCreation, within(1e-9));
+    }
+
+    @Test
+    void should_return_stored_win_chance_in_created_match_response() {
+        matchService.recalculateElo();
+        KickerMatches created = matchService.createMatch(A, null, B, null, 10, 5, null);
+
+        KickerMatchResponseDTO response = matchService.getMatchResponseDTO(created.getId()).orElseThrow();
+
+        double stored = winChances().get(created.getId());
+        assertThat(response.getWinChanceTeamA()).isEqualTo(stored);
+        assertThat(response.getWinChanceTeamB()).isCloseTo(1 - stored, within(1e-12));
+    }
+
+    @Test
+    void should_list_match_without_win_chance_row() {
+        matchService.recalculateElo();
+        Map<UUID, Double> stored = winChances();
+        UUID withoutRow = scenarioMatch(3).id();
+        jdbcTemplate.update("DELETE FROM kicker_match_win_chances WHERE match_id = ?", withoutRow);
+
+        List<KickerMatchResponseDTO> listed = matchService.getMatches(0, 50, null, null, null, null).getContent();
+
+        assertThat(listed).hasSize(MATCHES.size());
+        for (KickerMatchResponseDTO match : listed) {
+            if (match.getId().equals(withoutRow)) {
+                assertThat(match.getWinChanceTeamA()).isNull();
+                assertThat(match.getWinChanceTeamB()).isNull();
+            } else {
+                assertThat(match.getWinChanceTeamA()).isEqualTo(stored.get(match.getId()));
+            }
+        }
     }
 
     @Test

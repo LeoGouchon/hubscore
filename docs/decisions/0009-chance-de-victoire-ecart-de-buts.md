@@ -1,6 +1,6 @@
 # 0009. Chance de victoire par l'écart de buts, distincte de l'ELO
 
-- **Statut** : Proposé
+- **Statut** : Accepté
 - **Date** : 2026-12-18
 
 ## Contexte
@@ -39,7 +39,9 @@ Nous calculons la chance de victoire par l'**écart de buts** (option 3), sépar
 - tout joueur compte dès son premier match : le seuil de 10 matchs reste une règle d'affichage de l'ELO, et
   l'incertitude du modèle ramène déjà la chance d'un nouveau joueur vers 50 % ;
 - les paramètres (demi-vie de l'oubli, écart-type a priori de la force, bruit sur l'écart de buts) sont des constantes
-  du code, fixées par le script d'analyse versionné dans `specs/win-chance-goal-difference/` ;
+  du code, fixées par le script d'analyse versionné dans `specs/win-chance-goal-difference/` : demi-vie 90 jours,
+  écart-type a priori 7 buts, bruit 4 buts (`analysis/tune.py`, Brier 0,177 sur les 5 dernières saisons avec des
+  réglages choisis sur les seules saisons passées) ;
 - la chance est **calculée à chaque écriture de match** (création, suppression, recalcul), par la façade qui gère déjà
   l'ELO, et stockée en base ; la lecture de l'historique ne fait que la lire. Les chances de tous les matchs
   (pas l'ELO) sont aussi recalculées à chaque démarrage : un changement de paramètre s'applique sans action manuelle.

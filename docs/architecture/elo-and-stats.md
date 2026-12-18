@@ -84,7 +84,8 @@ Chaque match porte la chance de victoire de chaque équipe avant le match, disti
   l'équipe A. Écart de buts plafonné à ±20 (protège d'une faute de frappe). Un joueur sans historique vaut un joueur
   moyen : un match entre joueurs tous nouveaux vaut 50 % / 50 %.
 - **Stockage** : la chance de l'équipe A, bornée entre 0,01 et 0,99, est écrite dans `kicker_match_win_chances` ; celle
-  de B vaut `1 - A`. Elle est calculée à la création (dans la transaction de l'ELO), recalculée pour tous les matchs à
+  de B vaut `1 - A`. La liste et le détail d'un match la lisent telle quelle (une requête par page), sans rien
+  calculer ; un match sans ligne est renvoyé avec `winChanceTeamA` / `winChanceTeamB` à `null`. Elle est calculée à la création (dans la transaction de l'ELO), recalculée pour tous les matchs à
   la suppression et au recalcul, et à chaque démarrage (`KickerWinChanceScheduler`, hors profil `test`) :
   `recalculateWinChances` verrouille les écritures de match et réécrit toutes les chances sans l'ELO ; un échec est
   journalisé, l'application démarre et garde les valeurs précédentes.
@@ -100,15 +101,14 @@ Un ELO n'est montré qu'à partir de `MIN_RANKED_MATCHES` (10) matchs joués :
 - les classements ne classent que les joueurs qui ont au moins 10 matchs ; les autres sont renvoyés avec `rank = 0` ;
 - l'historique d'ELO d'un joueur (global ou d'une saison) est vide sous ce seuil.
 
+Le seuil ne s'applique pas à la [chance de victoire](#chance-de-victoire) : tout joueur y compte dès son premier match.
+
 **Classement général** (`GET /api/v1/kicker/stats/global`) : un joueur n'y est classé que s'il a 10 matchs **et** un
 match dans les 90 derniers jours (`ACTIVE_PLAYER_WINDOW_DAYS`, borne incluse). Les autres gardent `rank = 0`, sans
 trou dans la numérotation ; `currentElo` reste renvoyé dès 10 matchs, ce qui distingue un joueur inactif d'un joueur
 sous le seuil. La même règle, évaluée à la coupure du lundi 00:00, donne `rankLastWeek` ; `eloLastWeek` est renvoyé
 dès 10 matchs à la coupure, actif ou non. La borne est calculée en Java dans le fuseau de la JVM, comme `created_at`.
 Les classements de saison ne sont pas concernés.
-
-**Chance de victoire** : calculée avec l'ELO avant match, pondéré 70 % saisonnier et 30 % global quand l'ELO
-saisonnier est visible ; un ELO global non visible est remplacé par 1500.
 
 ## Statistiques
 

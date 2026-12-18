@@ -21,6 +21,10 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 5** : faite. Commit `feat(kicker): recalculate win chances on match writes and at startup`. Vérification :
   `./mvnw -B test` → BUILD SUCCESS, 216 tests, 0 échec, 0 erreur, 0 ignoré (`KickerMatchServiceDefaultWinChanceTests`
   5/5 et `KickerMatchServiceDefaultEloRecalculationTests` 3/3 sur PostgreSQL, façade 8/8, scheduler 2/2).
+- **Tâche 6** : faite. Commit `feat(kicker): read stored win chance in match history`. Vérification : `./mvnw -B test`
+  → BUILD SUCCESS, 224 tests, 0 échec, 0 erreur, 0 ignoré (`KickerMatchControllerTests` 4/4 filtres actifs,
+  `KickerMatchServiceDefaultTests` 7/7, `KickerMatchServiceDefaultWinChanceTests` 7/7) ; `grep -n
+  "WeightedElo\|EloCalculatorService" …/KickerMatchServiceDefault.java` → aucune occurrence.
 
 ## Décisions
 
@@ -37,6 +41,10 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 5** : la ligne de dette « ordre des matchs du même instant » est en P1 (l'ELO de ces matchs peut changer
   d'un recalcul à l'autre) ; le test d'échec à la création vérifie aussi qu'aucun rappel après commit n'est
   enregistré (succès non programmés).
+- **Tâche 6** : la lecture du détail et de la liste vérifie aussi `verifyNoInteractions(eloRecalculationService)`
+  (aucun calcul à la lecture) ; `docs/conventions/testing.md` compte désormais deux tests de controller
+  (`KickerAchievementControllerTests` existait déjà, filtres actifs) ; doc : un match sans ligne est renvoyé avec des
+  chances `null`.
 
 ## Raccourcis
 
