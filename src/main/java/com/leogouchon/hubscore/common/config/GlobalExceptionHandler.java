@@ -7,31 +7,85 @@ import com.leogouchon.hubscore.kicker_match_service.exception.KickerMatchAccessC
 import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.user_service.exception.UserNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiErrorResponseDTO> handleValidationException(MethodArgumentNotValidException e) {
+    private static final String VALIDATION_FAILED = "Validation failed";
+
+    // Every Spring MVC exception ends here: replace Spring's ProblemDetail with the common format (ADR 0006).
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        Object errorBody = body instanceof ApiErrorResponseDTO ? body : new ApiErrorResponseDTO(messageOf(ex, statusCode));
+        return super.handleExceptionInternal(ex, errorBody, headers, statusCode, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
-        for (FieldError fieldError : e.getBindingResult().getFieldErrors()) {
+        for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
             errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
         }
+        return handleExceptionInternal(ex, new ApiErrorResponseDTO(VALIDATION_FAILED, errors), headers, status, request);
+    }
 
-        return ResponseEntity.badRequest().body(new ApiErrorResponseDTO("Validation failed", errors));
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        for (ParameterValidationResult result : ex.getParameterValidationResults()) {
+            if (result instanceof ParameterErrors parameterErrors && parameterErrors.hasFieldErrors()) {
+                // a @Valid object validated with the other parameters: report its fields, as for a request body
+                for (FieldError fieldError : parameterErrors.getFieldErrors()) {
+                    errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
+                }
+                continue;
+            }
+            List<MessageSourceResolvable> resolvableErrors = result.getResolvableErrors();
+            if (!resolvableErrors.isEmpty()) {
+                errors.putIfAbsent(result.getMethodParameter().getParameterName(),
+                        resolvableErrors.get(0).getDefaultMessage());
+            }
+        }
+        return handleExceptionInternal(ex, new ApiErrorResponseDTO(VALIDATION_FAILED, errors), headers, status, request);
+    }
+
+    // Never echo the rejected value.
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+            TypeMismatchException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String name = ex instanceof MethodArgumentTypeMismatchException mismatch ? mismatch.getName() : ex.getPropertyName();
+        ApiErrorResponseDTO body = new ApiErrorResponseDTO("Invalid value for parameter '" + name + "'");
+        return handleExceptionInternal(ex, body, headers, status, request);
     }
 
     @ExceptionHandler({
@@ -58,12 +112,25 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponseDTO(e.getMessage()));
     }
 
-    // Targeted handler until this class extends ResponseEntityExceptionHandler (see tech debt): never echo the value.
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ApiErrorResponseDTO> handleMethodArgumentTypeMismatchException(
-            MethodArgumentTypeMismatchException e) {
-        return ResponseEntity.badRequest()
-                .body(new ApiErrorResponseDTO("Invalid value for parameter '" + e.getName() + "'"));
+    @ExceptionHandler(EntityNotFoundException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleEntityNotFoundException(EntityNotFoundException e) {
+        String message = e.getMessage() == null || e.getMessage().isBlank()
+                ? "Resource not found"
+                : e.getMessage();
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponseDTO(message));
+    }
+
+    // Raised by entity and service invariants, with a message written for the client.
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleIllegalArgumentException(IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(new ApiErrorResponseDTO(e.getMessage()));
+    }
+
+    // The database message is kept out of the response and the logs: it may hold SQL and a submitted value.
+    @ExceptionHandler({DataIntegrityViolationException.class, ObjectOptimisticLockingFailureException.class})
+    public ResponseEntity<ApiErrorResponseDTO> handleConflictException(RuntimeException e) {
+        log.warn("Database conflict ({})", e.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponseDTO("Conflict"));
     }
 
     // Access refusals are never translated here: rethrown, so that Spring Security answers 401 or 403 (ADR 0006).
@@ -72,27 +139,18 @@ public class GlobalExceptionHandler {
         throw e;
     }
 
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<ApiErrorResponseDTO> handleRuntimeException(RuntimeException e) {
-        String message = e.getMessage() == null || e.getMessage().isBlank()
-                ? "Unexpected error"
-                : e.getMessage();
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiErrorResponseDTO(message));
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleUnexpectedException(Exception e) {
+        log.error("Unexpected error", e);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(new ApiErrorResponseDTO("Unexpected error"));
     }
 
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ApiErrorResponseDTO> handleResponseStatusException(ResponseStatusException e) {
-        String message = e.getReason() == null || e.getReason().isBlank()
-                ? e.getStatusCode().toString()
-                : e.getReason();
-        return ResponseEntity.status(e.getStatusCode()).body(new ApiErrorResponseDTO(message));
-    }
-
-    @ExceptionHandler(EntityNotFoundException.class)
-    public ResponseEntity<ApiErrorResponseDTO> handleEntityNotFoundException(EntityNotFoundException e) {
-        String message = e.getMessage() == null || e.getMessage().isBlank()
-                ? "Resource not found"
-                : e.getMessage();
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponseDTO(message));
+    private static String messageOf(Exception ex, HttpStatusCode statusCode) {
+        if (ex instanceof ResponseStatusException responseStatus
+                && responseStatus.getReason() != null && !responseStatus.getReason().isBlank()) {
+            return responseStatus.getReason();
+        }
+        HttpStatus status = HttpStatus.resolve(statusCode.value());
+        return status != null ? status.getReasonPhrase() : "Unexpected error";
     }
 }

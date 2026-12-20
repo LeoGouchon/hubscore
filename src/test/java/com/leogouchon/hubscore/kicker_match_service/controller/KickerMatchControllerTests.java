@@ -231,6 +231,36 @@ class KickerMatchControllerTests {
         verifyNoInteractions(matchService);
     }
 
+    @Test
+    void should_return_400_when_size_exceeds_50() throws Exception {
+        mockMvc.perform(get("/api/v1/kicker/matches").param("size", "51"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.size").exists());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_return_400_when_body_is_malformed_json() throws Exception {
+        mockMvc.perform(post("/api/v1/kicker/matches/public")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Bad Request"));
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_return_400_when_page_is_not_a_number() throws Exception {
+        mockMvc.perform(get("/api/v1/kicker/matches").param("page", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid value for parameter 'page'"));
+
+        verifyNoInteractions(matchService);
+    }
+
     private KickerMatches stubSignedInMatchCreation() {
         KickerMatches createdMatch = singlesMatch(UUID.randomUUID(), alice(UUID.randomUUID()), bob(UUID.randomUUID()), 10, 6);
         when(matchService.createMatch(any(), any(), any(), any(), any(), any(), any())).thenReturn(createdMatch);

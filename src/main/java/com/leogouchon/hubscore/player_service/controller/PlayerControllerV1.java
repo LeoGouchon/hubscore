@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -30,7 +29,6 @@ import java.util.UUID;
 @RequestMapping(
         value = "/api/v1/players")
 @Tag(name = "Player")
-@Validated
 public class PlayerControllerV1 {
 
     private final PlayerService playerService;

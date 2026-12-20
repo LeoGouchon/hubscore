@@ -51,7 +51,7 @@ public record PlayerSummaryResponseDTO(UUID id, String firstname, String lastnam
 - Les paramètres de requête complexes ont leur classe dans `dto/controller_params/` (`PlayerFilterDTO`).
 
 **État** : ⚠️ la plupart des DTO sont des classes Lombok ; entités exposées (`PlayerControllerV1`, `MeResponseDTO`,
-`UserResponseDTO`, `UserController`) ; `@Validated` sur quatre controllers.
+`UserResponseDTO`, `UserController`).
 
 ## Dates et enums
 
@@ -110,12 +110,16 @@ controller ne construit pas de réponse d'erreur : le service lève une exceptio
   Jamais de `@ExceptionHandler(RuntimeException.class)` qui renvoie le message brut.
 - Messages en anglais, sans détail interne (nom de table, SQL, trace, nom de classe).
 
-**État** : ⚠️ toute `RuntimeException` sort en `400` avec son message : un doublon en `400` au lieu de `409`, une
-erreur SQL avec son texte. Les refus de droits suivent déjà la cible (`rethrowSecurityException` : `403` ou `401`). Les codes d'accès invalides
-sortent en `401`. Les `401` et `403` de Spring Security n'ont pas le format commun. Écart accepté (brief des succès) :
-en attendant l'extension de `ResponseEntityExceptionHandler`, un `@ExceptionHandler` ciblé traduit
-`MethodArgumentTypeMismatchException` en `400` `"Invalid value for parameter '<nom>'"`, sans la valeur saisie ; il
-sera fondu dans `handleExceptionInternal` à la migration. `PlayerNotFoundException` → `404` suit déjà la cible.
+Ce que produit le handler :
+
+- erreurs de Spring MVC : le message est la `reason` d'une `ResponseStatusException`, sinon la phrase du statut
+  (`"Bad Request"`, `"Not Found"`, `"Method Not Allowed"`…) ;
+- validation (corps, paramètres) : `400` `"Validation failed"`, `errors` = champ ou paramètre → premier message ;
+- paramètre mal typé : `400` `"Invalid value for parameter '<nom>'"`, sans la valeur saisie (`handleTypeMismatch`).
+
+**État** : handler conforme à l'ADR 0006 (filet `500`, conflits en base en `409`, plus de message brut d'une
+`RuntimeException`). Codes d'accès invalides en `401`. Reste : les `401` et `403` émis par les filtres de Spring
+Security n'ont pas le format commun.
 
 ## Pagination
 
