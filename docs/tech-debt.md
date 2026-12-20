@@ -63,7 +63,6 @@ nettoyage.
 | Restes du squash : flags `isSquash`, paramètre `sport=squash`, fichier `MatchesControllerTests.java~` suivi par Git | `Teams`, `TeamResponseDTO`, `PlayerSpecifications`, `src/test/java/com/leogouchon/squashapp/` | Supprimer (avec migration pour `is_squash`) |
 | Action non CRUD en `PATCH` | `KickerMatchAccessCodeController` (`/{id}/revoke`) | `POST`, en coordination avec kicker-app |
 | Création d'un code d'accès en `201` sans en-tête `Location` (écart accepté par le brief `match-code-2` : aucun `GET` d'un code par id) | `KickerMatchAccessCodeController.createCode` | Ajouter `Location` avec un `GET /api/v1/admin/kicker-match-codes/{id}` |
-| OpenAPI de `POST /api/v1/kicker/matches` annonce `200` alors que l'endpoint répond `201` | `KickerMatchController.createMatch` (`@ApiResponse`) | `responseCode = "201"` |
 | Nommage des tests : `KickerMatchSpecificationsTest`, classe `EloCalculatorDefaultTest` dans `EloCalculatorDefaultTests.java` | `src/test/` | `<Classe>Tests` |
 | CORS déclaré deux fois | `HubscoreApplication.addCorsMappings`, `SecurityConfig` | Garder la configuration de Spring Security |
 | OpenAPI : titre « SquashApp API », `@SecurityRequirement` répété par route, routes publiques affichées protégées, Swagger UI derrière l'authentification | `common/config/OpenAPIConfig.java`, controllers, `SecurityConfig` | Renommer ; `@SecurityRequirements()` sur les routes publiques ; doc ouverte en dev seulement |

@@ -99,7 +99,7 @@ public class KickerMatchController {
             summary = "Create match",
             description = "Create a new match",
             responses = {
-                    @ApiResponse(responseCode = "200", description = "Match created"),
+                    @ApiResponse(responseCode = "201", description = "Match created"),
                     @ApiResponse(responseCode = "400", description = "Bad request", content = {@Content(schema = @Schema())}),
                     @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
             }
