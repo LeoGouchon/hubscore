@@ -42,6 +42,7 @@ documente aussi, mais y ajoute des règles nouvelles (entités riches, façade E
 | [0007](0007-tests-postgresql-testcontainers.md) | Tests PostgreSQL par Testcontainers (requêtes natives, migrations, vue), ignorés sans Docker      | Proposé |
 | [0008](0008-succes.md)                     | Succès : règles dans le code, obtentions en base avec leur date, réévaluées quand l'historique change          | Proposé |
 | [0009](0009-chance-de-victoire-ecart-de-buts.md) | Chance de victoire par l'écart de buts, distincte de l'ELO, calculée à l'écriture et stockée | Accepté |
+| [0010](0010-limitation-debit-proxy-nginx.md) | Limitation de débit au reverse proxy nginx (`vps-infra`), aucun compteur dans l'API | Proposé |
 
 _À lire si_ :
 
@@ -56,3 +57,4 @@ _À lire si_ :
   recalcul).
 - **0009** : tu touches à la chance de victoire ou à ses paramètres, ou tu envisages de la déduire à nouveau de
   l'ELO.
+- **0010** : tu touches à la limitation de débit, aux `429` ou `413`, ou tu envisages un compteur dans l'API.
