@@ -13,6 +13,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   `./mvnw -B test` ok (260 tests, 0 échec). Aucun test existant n'a changé de statut ni de message.
 - **Tâche 3** : faite. Commit `feat(kicker): harden access code checks`. Vérification : `./mvnw -B test` ok
   (266 tests, 0 échec). Aucun autre log n'écrit le code saisi.
+- **Tâche 4** : faite. Commit `feat(kicker): bound match filter lists`. Vérification : `./mvnw -B test` ok
+  (271 tests, 0 échec). Requête sans filtre toujours `200` (point de vigilance 1) ; `@Size` sur `playerIds` évalué
+  sans `@Validated` (`400`, pas `500`).
 
 ## Décisions
 
@@ -35,6 +38,13 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 3** : les bornes posées par #63 (`code` ≥ 4, `length` ≥ 4) passent à 6, comme le veut le brief ; le motif
   alphanumérique et la longueur par défaut (8) ne changent pas. Le cas « code inconnu » est couvert par le test
   existant `should_return_unauthorized_when_public_access_code_is_invalid`.
+- **Tâche 4** : bug existant découvert, **à remonter à l'utilisateur** : `@ModelAttribute("filter")` ne retire pas le
+  préfixe `filter.` envoyé par kicker-app (`constructComplexPlayerFilter`) ; le filtre avancé n'a donc jamais filtré.
+  La liaison n'est pas corrigée (elle changerait les réponses de kicker-app sous les seuils, contraire au brief) ; les
+  bornes s'appliquent aux noms effectivement liés et vaudront le jour où la liaison sera corrigée ; ligne P1 ajoutée
+  à `docs/tech-debt.md`. Coût si faux : l'utilisateur peut vouloir corriger la liaison dans une feature dédiée.
+- **Tâche 4** : test ajouté hors plan, `should_pass_filter_groups_to_service_when_filter_is_within_bounds` (un filtre
+  conforme arrive lié au service malgré le `@Valid`).
 
 ## Raccourcis
 

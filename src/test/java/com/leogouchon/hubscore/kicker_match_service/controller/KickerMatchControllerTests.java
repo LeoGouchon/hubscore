@@ -7,6 +7,7 @@ import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchResponseDTO;
 import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchResponseDTO.EloBeforeMatchContext;
 import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchResponseDTO.KickerMatchMetrics;
 import com.leogouchon.hubscore.kicker_match_service.dto.PublicKickerMatchRequestDTO;
+import com.leogouchon.hubscore.kicker_match_service.dto.controller_params.PlayerFilterDTO;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.exception.InactiveKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
@@ -30,10 +31,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static com.leogouchon.hubscore.testutil.TestKickerMatches.singlesMatch;
 import static com.leogouchon.hubscore.testutil.TestKickerMatchRequests.publicSinglesRequest;
@@ -310,12 +313,88 @@ class KickerMatchControllerTests {
         verifyNoInteractions(matchService);
     }
 
+    @Test
+    void should_return_400_when_player_ids_exceed_20() throws Exception {
+        mockMvc.perform(get("/api/v1/kicker/matches").param("playerIds", randomUuids(21)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.playerIds").exists());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_list_matches_when_player_ids_count_is_20() throws Exception {
+        when(matchService.getMatches(anyInt(), anyInt(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        mockMvc.perform(get("/api/v1/kicker/matches").param("playerIds", randomUuids(20)))
+                .andExpect(status().isOk());
+    }
+
+    // the filter binds unprefixed names (operator, groups[i]...); the "filter." prefix is ignored, see docs/tech-debt.md
+    @Test
+    void should_return_400_when_filter_groups_exceed_10() throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/v1/kicker/matches").param("operator", "OR");
+        for (int group = 0; group < 11; group++) {
+            request.param("groups[" + group + "].operator", "OR")
+                    .param("groups[" + group + "].playerIds[0]", UUID.randomUUID().toString());
+        }
+
+        mockMvc.perform(request)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.groups").exists());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_return_400_when_filter_group_has_more_than_20_players() throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/v1/kicker/matches")
+                .param("operator", "AND")
+                .param("groups[0].operator", "OR");
+        String[] playerIds = randomUuids(21);
+        for (int index = 0; index < playerIds.length; index++) {
+            request.param("groups[0].playerIds[" + index + "]", playerIds[index]);
+        }
+
+        mockMvc.perform(request)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors['groups[0].playerIds']").exists());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_pass_filter_groups_to_service_when_filter_is_within_bounds() throws Exception {
+        when(matchService.getMatches(anyInt(), anyInt(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+        String[] playerIds = randomUuids(2);
+
+        mockMvc.perform(get("/api/v1/kicker/matches")
+                        .param("operator", "AND")
+                        .param("groups[0].operator", "WITH")
+                        .param("groups[0].playerIds[0]", playerIds[0])
+                        .param("groups[0].playerIds[1]", playerIds[1]))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<PlayerFilterDTO> filter = ArgumentCaptor.forClass(PlayerFilterDTO.class);
+        verify(matchService).getMatches(anyInt(), anyInt(), any(), filter.capture(), any(), any());
+        assertThat(filter.getValue().isPlayerFilterConform()).isTrue();
+    }
+
     private KickerMatches stubSignedInMatchCreation() {
         KickerMatches createdMatch = singlesMatch(UUID.randomUUID(), alice(UUID.randomUUID()), bob(UUID.randomUUID()), 10, 6);
         when(matchService.createMatch(any(), any(), any(), any(), any(), any(), any())).thenReturn(createdMatch);
         when(matchService.getMatchResponseDTO(createdMatch.getId()))
                 .thenReturn(Optional.of(new KickerMatchResponseDTO(createdMatch, 0, 0)));
         return createdMatch;
+    }
+
+    private static String[] randomUuids(int count) {
+        return IntStream.range(0, count).mapToObj(index -> UUID.randomUUID().toString()).toArray(String[]::new);
     }
 
     private static KickerMatchResponseDTO matchWithWinChance(double winChanceTeamA) {
