@@ -67,6 +67,7 @@ Une paire de joueurs, considérée à travers les matchs qu'ils ont joués ensem
 
 **Code d'accès** (`KickerMatchAccessCode`) :
 Un code créé par un admin qui permet d'enregistrer un match sans être connecté. Il peut expirer ou être **révoqué**.
+Chaque match enregistré avec le code compte comme un **usage** ; l'admin voit le nombre d'usages et la date du dernier.
 _À éviter_ : code match (libellé actuel du menu de kicker-app, à harmoniser), mot de passe.
 
 ## Classement et ELO
