@@ -28,7 +28,7 @@ public class KickerMatches {
     @Column(name = "final_score_team_b")
     private Integer scoreB;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at", nullable = false)
     @JsonFormat(shape = JsonFormat.Shape.NUMBER)
     private Timestamp createdAt;
 

@@ -11,6 +11,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase.Replace;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -28,6 +29,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 // Ignore a local ./config/application.yml (dev profile, seed data) so the test runs as in CI.
@@ -56,6 +58,22 @@ class KickerMatchRepositoryTests {
         Integer facts = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM mv_player_match_facts", Integer.class);
 
         assertThat(facts).isZero();
+    }
+
+    @Test
+    void should_refuse_match_without_date() {
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        TestKickerMatchRows.insertPlayer(jdbcTemplate, a);
+        TestKickerMatchRows.insertPlayer(jdbcTemplate, b);
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO kicker_matches (id, final_score_team_a, final_score_team_b, created_at,
+                                            player_one_team_a_id, player_one_team_b_id)
+                VALUES (?, 10, 5, NULL, ?, ?)
+                """, UUID.randomUUID(), a, b))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("created_at");
     }
 
     @Test
