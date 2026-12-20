@@ -4,7 +4,8 @@ La stack, le découpage en domaines et en couches, et le parcours d'une requête
 
 ## Fichiers clés
 
-- `src/main/java/com/leogouchon/hubscore/HubscoreApplication.java` : point d'entrée, `@EnableScheduling`, CORS MVC.
+- `src/main/java/com/leogouchon/hubscore/HubscoreApplication.java` : point d'entrée, `@EnableScheduling`, propriétés
+  (`CorsProperties`, `IdentityProvisioningProperties`).
 - `src/main/java/com/leogouchon/hubscore/common/` : configuration transverse et DTO communs.
 - `pom.xml` : dépendances et plugins (Lombok, JaCoCo, Surefire).
 
@@ -68,24 +69,22 @@ Exemple : `POST /api/v1/kicker/matches`.
 
 ## Gestion des erreurs
 
-`GlobalExceptionHandler` (`@RestControllerAdvice`) traduit les exceptions en `ApiErrorResponseDTO`
-(`{ "message": "...", "errors": { "champ": "message" } }`) :
+`GlobalExceptionHandler` (`@RestControllerAdvice`, étend `ResponseEntityExceptionHandler`) traduit les exceptions en
+`ApiErrorResponseDTO` (`{ "message": "...", "errors": { "champ": "message" } }`) :
 
 | Exception                                                                     | Statut                 |
 | ----------------------------------------------------------------------------- | ---------------------- |
-| `MethodArgumentNotValidException` (corps invalide)                            | 400, `errors` par champ |
-| `MethodArgumentTypeMismatchException` (paramètre mal typé, UUID mal formé)    | 400, `"Invalid value for parameter '<nom>'"` |
-| `InvalidKickerMatchAccessCodeException`, `InactiveKickerMatchAccessCodeException` | 401                 |
-| `ResponseStatusException`                                                     | le statut porté        |
-| `PlayerNotFoundException`                                                     | 404                    |
-| `EntityNotFoundException`                                                     | 404                    |
+| `MethodArgumentNotValidException`, `HandlerMethodValidationException` (corps ou paramètre invalide) | 400, `"Validation failed"`, `errors` par champ |
+| paramètre mal typé (UUID mal formé), `handleTypeMismatch`                     | 400, `"Invalid value for parameter '<nom>'"` |
+| autres erreurs de Spring MVC (JSON illisible, paramètre manquant, `405`…), `ResponseStatusException` | le statut porté, message de la raison |
+| `IllegalArgumentException` (invariant d'entité ou de service)                 | 400 avec son message   |
+| `InvalidKickerMatchAccessCodeException`, `InactiveKickerMatchAccessCodeException` | 401, `"Invalid access code"` |
+| `InvalidProvisioningSecretException`                                          | 401                    |
+| `PlayerNotFoundException`, `UserNotFoundException`, `EntityNotFoundException` | 404                    |
+| `KickerMatchAccessCodeAlreadyExistsException`                                 | 409                    |
+| `DataIntegrityViolationException`, `ObjectOptimisticLockingFailureException`  | 409, `"Conflict"` (sans le texte SQL) |
 | `AccessDeniedException`, `AuthenticationException` (refus de `@PreAuthorize`) | relancées : Spring Security répond `403` ou `401` |
-| toute autre `RuntimeException`                                                | 400 avec son message   |
-
-Ce dernier cas attrape aussi ce qui ne devrait pas l'être (voir [../tech-debt.md](../tech-debt.md)) :
-
-- les erreurs inattendues (NPE, erreur SQL), qui sortent en `400` avec leur message ;
-- la validation des paramètres (`ConstraintViolationException`, due à `@Validated` sur les controllers).
+| toute autre exception                                                         | 500, `"Unexpected error"`, trace dans le log |
 
 Les refus émis par les filtres de Spring Security (jeton absent ou invalide : `401`) passent par
 `response.sendError` et ne suivent pas ce format. La cible est dans

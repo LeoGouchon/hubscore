@@ -47,8 +47,10 @@ public record IdentityProperties(@NotBlank String issuer, @NotBlank String audie
 - Pas de `@Value` éparpillés : toute la configuration d'un domaine est au même endroit, et une valeur manquante
   arrête le démarrage avec un message clair.
 
-**État** : ⚠️ seule `CorsProperties` existe (classe avec setters, enregistrée par `@EnableConfigurationProperties`) ;
-les propriétés `identity.*` sont lues par `@Value` dans trois classes.
+**État** : ⚠️ deux classes de propriétés seulement, enregistrées par `@EnableConfigurationProperties` :
+`CorsProperties` (classe avec setters) et `IdentityProvisioningProperties` (`record` du seul
+`identity.provisioning-secret`). Les autres propriétés `identity.*` sont lues par `@Value` dans deux classes
+(`SecurityConfig`, `InvitationService`).
 
 ## Lombok
 

@@ -5,9 +5,11 @@ l'identity server et en déduit l'utilisateur et son rôle.
 
 ## Fichiers clés
 
-- `common/config/SecurityConfig.java` : décodeur JWT, conversion en rôle, routes publiques, CORS, réponses 401/403.
+- `common/config/SecurityConfig.java` : décodeur JWT, conversion en rôle, routes publiques, CORS, en-têtes de
+  sécurité, réponses 401/403.
 - `user_service/service/IdentityUserSynchronizer.java` : met à jour l'utilisateur à partir des claims du jeton.
-- `user_service/controller/IdentityProvisioningController.java` : création d'utilisateur appelée par l'identity server.
+- `user_service/service/impl/IdentityProvisioningServiceDefault.java` : création d'utilisateur appelée par l'identity
+  server (secret vérifié par `IdentityProvisioningProperties`).
 - `user_service/service/InvitationService.java` : création d'invitation déléguée à l'identity server.
 - `user_service/entity/Users.java`, `UserRole.java` : compte et rôle.
 
@@ -20,9 +22,9 @@ l'identity server et en déduit l'utilisateur et son rôle.
 - l'audience : le claim `aud` doit contenir `identity.audience` (`default-api` en local).
 
 La session est **sans état** (`STATELESS`), CSRF est désactivé. Une requête sans jeton valide sur une route protégée
-reçoit `401 Unauthorized`. Un rôle insuffisant devrait recevoir `403 Forbidden`, mais le refus d'un
-`@PreAuthorize` est aujourd'hui attrapé par `GlobalExceptionHandler` et sort en `400` (voir
-[overview.md](overview.md#gestion-des-erreurs) et [../tech-debt.md](../tech-debt.md)).
+reçoit `401 Unauthorized`, un rôle insuffisant `403 Forbidden`. Le refus d'un `@PreAuthorize` n'est pas traduit par
+`GlobalExceptionHandler` : il le relance (`rethrowSecurityException`) et Spring Security répond `401` ou `403` (voir
+[overview.md](overview.md#gestion-des-erreurs)).
 
 ## Du jeton au rôle
 
@@ -62,16 +64,46 @@ Le détail par endpoint est dans [api.md](api.md).
 ## Provisioning et invitations
 
 - **Provisioning** : quand un compte est créé côté identity server, celui-ci appelle
-  `POST /api/internal/identity-users` avec l'en-tête `X-Identity-Provisioning-Secret`. Hubscore crée ou met à jour
-  l'utilisateur (`identity_user_id`, e-mail) et, si un `playerId` est fourni, le relie à ce joueur.
+  `POST /api/internal/identity-users` avec l'en-tête `X-Identity-Provisioning-Secret`. Le controller délègue à
+  `IdentityProvisioningService` : le secret est comparé en temps constant (`MessageDigest.isEqual`), un secret faux
+  donne `401` (`InvalidProvisioningSecretException`). Le corps est un `record` validé (`400` sinon). Hubscore crée ou
+  met à jour l'utilisateur (`identity_user_id`, e-mail) et, si un `playerId` est fourni, le relie à ce joueur. En
+  production, nginx répond `404` à tout `/api/internal/` venu d'Internet : l'identity server appelle l'API par le
+  réseau Docker.
 - **Invitation** : `POST /api/v1/admin/invitation` (`{ playerId }`) refuse un joueur déjà lié à un compte (`409`),
   puis appelle `POST <identity.internal-url>/api/internal/invitations` avec le même secret et le client
   `identity.identity-client-id`. La réponse (jeton, URL d'inscription) est renvoyée telle quelle au front.
 
-Le secret est partagé avec l'identity server ; chaque backend peut avoir le sien.
+Le secret est partagé avec l'identity server ; chaque backend peut avoir le sien. `identity.provisioning-secret`
+(`BACKEND_PROVISIONING_SECRET`) est obligatoire et fait au moins 32 caractères : sinon l'API refuse de démarrer, avec
+un message qui ne contient pas la valeur.
 
 ## CORS
 
-Les origines autorisées viennent de `hubscore.cors.allowed-origins` (`CorsProperties`). Elles sont déclarées deux
-fois : dans `SecurityConfig` (`CorsConfigurationSource`, utilisé par Spring Security) et dans
-`HubscoreApplication.addCorsMappings` (MVC).
+Le CORS est déclaré **une seule fois**, dans `SecurityConfig.corsConfigurationSource`, appliqué par Spring Security
+(`.cors(...)`) avant l'authentification :
+
+- origines : `hubscore.cors.allowed-origins` (`CorsProperties`) ;
+- méthodes : `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` ; en-têtes : `Authorization` et `Content-Type`
+  (ceux qu'envoie kicker-app) ; credentials autorisés ;
+- `maxAge` d'une heure : le navigateur garde la réponse d'une pré-requête (`Access-Control-Max-Age: 3600`), ce qui
+  économise une requête `OPTIONS` par appel.
+
+Une pré-requête d'une origine absente de la liste reçoit `403`. Il n'y a plus de CORS côté Spring MVC
+(`WebMvcConfigurer`) : une règle ajoutée là ne s'appliquerait qu'après les filtres de sécurité.
+
+## Derrière nginx : HTTPS, HSTS et IP du client
+
+En production, l'API est derrière le nginx de `vps-infra`, qui termine le HTTPS.
+
+- **HSTS** : posé par nginx seul. Spring Security ne l'envoie pas (`httpStrictTransportSecurity` désactivé) : il
+  enverrait son propre en-tête (1 an, `includeSubDomains`) dès qu'il voit la requête en HTTPS, ce qui empêcherait de
+  monter la durée par paliers.
+- **IP et schéma du client** : `server.forward-headers-strategy: native` (`config/application.example.yml`) active
+  le `RemoteIpValve` de Tomcat. `request.getRemoteAddr()` (log d'un code d'accès refusé) et `request.isSecure()`
+  reprennent alors `X-Forwarded-For` et `X-Forwarded-Proto`. Le valve ne fait confiance qu'aux proxys des réseaux
+  privés et locaux (`internalProxies` par défaut : `10/8`, `172.16/12`, `192.168/16`, `127/8`…) : un client qui
+  joint l'API directement depuis Internet ne peut pas forger son IP. nginx, lui, écrase `X-Forwarded-For` par l'IP
+  qu'il voit : l'API ne reçoit jamais une valeur forgée par le client.
+- **Limitation de débit, plafond de corps, route interne fermée** : règles nginx du bloc `api.hubscore`, voir
+  [l'ADR 0010](../decisions/0010-limitation-debit-proxy-nginx.md). L'application n'a pas de limiteur.

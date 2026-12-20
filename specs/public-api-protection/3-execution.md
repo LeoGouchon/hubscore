@@ -20,6 +20,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   `./mvnw -B test` ok (276 tests, 0 échec). `401` sans jeton et `403` pour `USER` obtenus sans toucher à `SecurityConfig`.
 - **Tâche 6** : faite. Commit `feat(users): harden identity provisioning`. Vérification : `./mvnw -B test` ok
   (293 tests, 0 échec) ; ni `hubscore-secret` ni le secret de test dans la sortie de la suite.
+- **Tâche 7** : faite. Commit `feat(security): single CORS config, preflight cache and forwarded client ip`.
+  Vérification : `./mvnw -B test` ok (296 tests, 0 échec). Point de vigilance 3 : le CORS de Spring Security couvre ce
+  qu'envoie kicker-app (`Authorization`, `Content-Type`, sans credentials).
 
 ## Décisions
 
@@ -62,6 +65,12 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 6** : à noter pour la tâche 7 : `docs/conventions/code-style.md` et `docs/tech-debt.md` citent encore
   `IdentityProvisioningController` parmi les lecteurs de `identity.*` par `@Value`. Le `make dev` local demandera un
   `BACKEND_PROVISIONING_SECRET` d'au moins 32 caractères dans `.env` (ce worktree n'a pas encore de `.env`).
+- **Tâche 7** : `forward-headers-strategy: native` seulement dans `config/application.example.yml`, pas dans
+  `application-test.yml` (le valve Tomcat ne joue pas sous MockMvc).
+- **Tâche 7** : doc rendue fausse par les tâches 1 à 6 corrigée hors de la liste du plan : `overview.md` (gestion des
+  erreurs, CORS), `project-structure.md`, `testing.md`, `code-style.md`, sommaire `architecture/README.md`, et deux
+  lignes de dette (`try/catch` réduit à `MeController`, tests de controller manquants). Coût si faux : lignes à
+  rétablir en relecture.
 
 ## Raccourcis
 

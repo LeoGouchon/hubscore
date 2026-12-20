@@ -35,7 +35,7 @@ com.leogouchon.hubscore
 - Un domaine en appelle un autre **par son service** (`PlayerService`), pas par son repository. Les entités d'un
   autre domaine peuvent être référencées par une relation JPA.
 
-**État** : ⚠️ `IdentityProvisioningController` et `IdentityUserSynchronizer` utilisent `PlayerRepository`.
+**État** : ⚠️ `IdentityProvisioningServiceDefault` et `IdentityUserSynchronizer` utilisent `PlayerRepository`.
 
 ## Les couches
 
@@ -52,9 +52,9 @@ com.leogouchon.hubscore
 même avec une seule implémentation. C'est ce qui permet aujourd'hui deux implémentations d'ELO interchangeables et des
 tests qui simulent un service par son contrat.
 
-**État** : ⚠️ `InvitationService` et `IdentityUserSynchronizer` sont des classes sans interface ; `MeController`,
-`RoleController` et `IdentityProvisioningController` appellent `UserRepository` directement ; des services lèvent des
-`ResponseStatusException` (HTTP dans le service).
+**État** : ⚠️ `InvitationService` et `IdentityUserSynchronizer` sont des classes sans interface ; `MeController`
+et `RoleController` appellent `UserRepository` directement ; des services lèvent des `ResponseStatusException` (HTTP
+dans le service).
 
 ## Plusieurs implémentations
 

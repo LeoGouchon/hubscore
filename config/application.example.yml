@@ -25,6 +25,8 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # Trust X-Forwarded-* from nginx (private network proxies only) to get the client IP and scheme.
+  forward-headers-strategy: native
 
 cookie:
   secure: ${COOKIE_SECURE:false}
