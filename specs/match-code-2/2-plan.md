@@ -2,7 +2,7 @@
 
 - **Statut** : validé (cycle des statuts : `specs/README.md`)
 - **Brief** : [1-brief.md](1-brief.md)
-- **Exécution** : dans la conversation (6 tâches)
+- **Exécution** : dans la conversation (7 tâches, dont 1 de correction après vérification)
 
 **Objectif** : un admin peut créer un code d'accès (créateur enregistré, `201`, doublon en `409`), un match enregistré
 par code met à jour le compteur d'usages du code, et un match créé connecté garde son créateur.
@@ -243,3 +243,37 @@ Racine Java : `src/main/java/com/leogouchon/hubscore/` (abrégée `main/`) ; tes
 - [ ] **Étape 2** : `./mvnw -B test` avec Docker démarré → `BUILD SUCCESS`, 0 échec, 0 erreur ; les tests PostgreSQL
   exécutés (dont `KickerMatchServiceDefaultAccessCodeUsageTests`). Noter les compteurs dans le journal.
 - [ ] **Étape 3** : pas de commit si rien ne change (les vérifications en conditions réelles relèvent de la phase Vérifier).
+
+## Corrections après vérification
+
+Constat de la revue de la phase Vérifier ([4-verification.md](4-verification.md)) : le test PostgreSQL ne couvre que
+des joueurs neufs, donc ni le chemin « ligne `player_kicker_informations` existante » (sans vidage du contexte), ni un
+mélange entre ELO global et saisonnier (égaux par construction dans le test actuel). Décision de l'utilisateur :
+renforcer le test dans cette PR.
+
+### Tâche 7 : test PostgreSQL avec des joueurs qui ont un historique
+
+**Fichiers** :
+
+- Modifier : `test/kicker_match_service/service/KickerMatchServiceDefaultAccessCodeUsageTests.java`
+
+**Interfaces** :
+
+- Utilise : `TestKickerMatchRows.insertMatch` et `insertEloRows` (`testutil/`).
+
+- [ ] **Étape 1** : nouveau test `should_keep_global_and_seasonal_elo_apart_when_players_have_history` :
+    - historique d'une **saison passée** pour A : `insertMatch` (date au trimestre précédent celui de l'horloge du
+      test, contre un adversaire créé pour l'occasion) puis `insertEloRows(…, A, 1600, 1550)` ; ligne
+      `player_kicker_informations` de A insérée (`1600`, `1550`, `version` 0) ;
+    - un 1 contre 1 A contre B créé par `createMatchWithCode` (A et B ont alors une ligne existante dans la saison
+      courante), puis le 2 contre 2 A, B contre C, D par code ;
+    - vérifier : `usage_count = 2` ; une seule ligne `player_kicker_informations` par joueur ; pour chaque joueur,
+      `player_current_elo` = dernier `kicker_elo.elo_after_match` et `player_current_seasonal_elo` = dernier
+      `kicker_elo_seasonal.elo_after_match` de la saison courante ; pour A, l'`elo_before_match` global du 1 contre 1
+      vaut `1600` et le saisonnier `1500` (nouvelle saison), donc ELO courant global ≠ saisonnier.
+- [ ] **Étape 2** : prouver que le test protège : remettre temporairement `entityManager.flush()` / `clear()` dans
+  `SeasonalKickerEloService.updatePlayerElo`, ou inverser l'écriture global / saisonnier, et constater l'échec ;
+  annuler le changement. Noter le résultat dans le journal.
+- [ ] **Étape 3** : vérifier : `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 0 échec, 0 ignoré, les 4 tests de
+  `KickerMatchServiceDefaultAccessCodeUsageTests` exécutés.
+- [ ] **Étape 4** : commit `test(kicker): cover players with history in access code usage test`.
