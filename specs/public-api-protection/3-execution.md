@@ -26,6 +26,10 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 8** : faite. Commit `feat(nginx): rate limit and harden the hubscore api` (dépôt `vps-infra`, branche
   `feat/hubscore-api-protection`). Vérification : relecture du diff (seul le bloc `api.hubscore` change dans
   `api.conf`) ; `nginx -t` ok sur les snippets et sur la conf complète avec un certificat jetable.
+- **Tâche 9** : faite. Commit `test(nginx): add a local bench for the hubscore api rules` (`vps-infra`). Vérification :
+  `./check.sh` → 12 `PASS`, code de sortie 0, devant l'API de `make dev`. IP du client : l'API trace
+  `Rejected access code (reason=unknown) from 172.23.0.1`, l'hôte vu par nginx (nginx `172.23.0.2`), et non la
+  passerelle de son propre réseau ; un `X-Forwarded-For: 6.6.6.6` forgé est ignoré ; le code n'est pas dans le log.
 
 ## Décisions
 
@@ -81,6 +85,17 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 8** : les `proxy_set_header` sont posés une fois au niveau `server` du snippet (hérités par les deux
   `location`), au lieu d'être dupliqués. Le `404` de `/api/internal/` n'a pas d'en-tête CORS (non demandé).
 - **Tâche 8** : `vps-infra` n'a pas de `.gitattributes` ; les snippets sont stockés en LF (`core.autocrlf=true`).
+- **Tâche 9** : rafales envoyées par un seul `curl -Z --parallel-max N` (curl ≥ 7.66) au lieu de processus en
+  arrière-plan : sous Git Bash, le lancement des processus laissait la zone se recharger (aucun `429`).
+- **Tâche 9** : `.gitattributes` ajouté à `vps-infra` (`*.sh text eol=lf`) pour que `check.sh` reste exécutable par
+  bash après un checkout Windows ; bit exécutable enregistré (`100755`).
+- **Tâche 9** : la vérification du corps (16 385 / 16 384 octets) vise `/api/v1/kicker/matches` et non la saisie par
+  code, pour que la zone stricte ne réponde pas `429` à la place.
+- **Tâche 9** : environnement local, hors dépôt : `make install` a copié `.env` et `config/application.yml` du checkout
+  principal. Avec le secret de 21 caractères du `.env`, l'API a bien **refusé de démarrer** (message clair, secret
+  absent des logs). Pour le banc, un secret aléatoire de 64 caractères est posé dans le `.env` de ce worktree et
+  `server.forward-headers-strategy: native` dans son `config/application.yml` (fichiers ignorés par git). Le
+  provisioning local depuis ce worktree ne marche plus tant que l'identity server local garde l'ancien secret.
 
 ## Raccourcis
 
