@@ -14,9 +14,6 @@ Ce qui doit être testé, et comment écrire les tests. La suite tourne avec `./
 - `pom.xml` : `spring-boot-starter-test` (JUnit 5, Mockito, AssertJ, MockMvc) et `spring-security-test` (`jwt()`).
 - `.github/workflows/tests.yml` : CI sur chaque PR et push vers `dev` et `main`.
 
-**État** : ⚠️ `spring-security-test` n'est pas encore dans `pom.xml` : à ajouter (scope `test`) avec le premier test de
-droits.
-
 ## La règle
 
 Tout code nouveau ou modifié est testé dans la même tâche que lui, avant ou après le code :
