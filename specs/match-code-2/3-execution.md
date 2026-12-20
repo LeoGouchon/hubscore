@@ -25,6 +25,12 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 6** : faite, sans commit de code (rien à changer). `grep -rn "AuthenticationPrincipal Users" src` → aucun
   résultat ; `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 249 tests, 0 échec, 0 erreur, 0 ignoré, dont les 3
   tests de `KickerMatchServiceDefaultAccessCodeUsageTests` exécutés sur PostgreSQL.
+- **Tâche 7** : faite. Commit `test(kicker): cover players with history in access code usage test`. Nouveau test
+  `should_keep_global_and_seasonal_elo_apart_when_players_have_history` vert. Preuve de protection, chaque mutation
+  annulée ensuite : `flush()` / `clear()` remis après `kickerEloSeasonalRepository.save(elo)` → 3 tests sur 4 en
+  échec, dont le nouveau ; ELO saisonnier écrit dans `player_current_elo` → 2 tests sur 4 en échec, dont le nouveau.
+  `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 250 tests, 0 échec, 0 erreur, 0 ignoré, les 4 tests de
+  `KickerMatchServiceDefaultAccessCodeUsageTests` exécutés.
 
 ## Décisions
 
@@ -37,6 +43,12 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 4** : la ligne « `RuntimeException` en `400` » de `docs/tech-debt.md` ne cite plus
   `KickerMatchAccessCodeServiceDefault.resolveCode` (doublon de code désormais en `409`), le reste de la ligne demeure ;
   non prévu au plan, mais la doc doit suivre le code dans la même PR.
+- **Tâche 7** : ELO courants comparés à `elo_after_match` du 2 contre 2 (dernier match de chaque joueur) plutôt qu'à
+  la dernière ligne triée par `created_at` : deux matchs créés à la suite peuvent avoir le même horodatage. Saison
+  passée prise à `now() - 3 mois`, dans le fuseau de la JVM comme `KickerSeason` (écart déjà listé dans la dette).
+- **Tâche 7** : la mutation `flush()` / `clear()` passe par un `EntityManager` injecté par `@PersistenceContext`
+  (temporaire) : la version d'avant la tâche 1 change le constructeur et casse la compilation de
+  `SeasonalKickerEloServiceTests`.
 
 ## Raccourcis
 

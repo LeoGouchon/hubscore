@@ -18,10 +18,13 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.leogouchon.hubscore.testutil.TestKickerMatchRows.insertEloRows;
+import static com.leogouchon.hubscore.testutil.TestKickerMatchRows.insertMatch;
 import static com.leogouchon.hubscore.testutil.TestKickerMatchRows.insertPlayer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -111,6 +114,45 @@ class KickerMatchServiceDefaultAccessCodeUsageTests {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM kicker_matches", Integer.class)).isZero();
     }
 
+    @Test
+    void should_keep_global_and_seasonal_elo_apart_when_players_have_history() {
+        // a match of A in the previous season (seasons are cut in the JVM time zone, as KickerSeason does)
+        LocalDateTime lastSeason = LocalDateTime.now().minusMonths(3).withDayOfMonth(15).withHour(12);
+        UUID opponent = UUID.randomUUID();
+        insertPlayer(jdbcTemplate, opponent);
+        UUID pastMatch = UUID.randomUUID();
+        insertMatch(jdbcTemplate, pastMatch, lastSeason, A, null, opponent, null, 10, 5);
+        insertEloRows(jdbcTemplate, pastMatch, lastSeason, A, 1600, 1550);
+        jdbcTemplate.update("""
+                INSERT INTO player_kicker_informations (player_id, player_current_elo, player_current_seasonal_elo,
+                                                        version)
+                VALUES (?, 1600, 1550, 0)
+                """, A);
+
+        KickerMatches oneVsOne = matchService.createMatchWithCode("public1", request(A, null, B, null));
+        KickerMatches twoVsTwo = matchService.createMatchWithCode("public1", request(A, B, C, D));
+
+        assertThat(accessCode().get("usage_count")).isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM player_kicker_informations", Integer.class))
+                .isEqualTo(4);
+        assertThat(eloBefore("kicker_elo", oneVsOne, A)).isEqualTo(1600);
+        assertThat(eloBefore("kicker_elo_seasonal", oneVsOne, A)).isEqualTo(1500);
+        for (UUID player : List.of(A, B, C, D)) {
+            Map<String, Object> info = jdbcTemplate.queryForMap("""
+                    SELECT player_current_elo, player_current_seasonal_elo FROM player_kicker_informations
+                    WHERE player_id = ?
+                    """, player);
+            assertThat(info.get("player_current_elo")).isEqualTo(eloAfter("kicker_elo", twoVsTwo, player));
+            assertThat(info.get("player_current_seasonal_elo"))
+                    .isEqualTo(eloAfter("kicker_elo_seasonal", twoVsTwo, player));
+        }
+        Map<String, Object> infoA = jdbcTemplate.queryForMap("""
+                SELECT player_current_elo, player_current_seasonal_elo FROM player_kicker_informations
+                WHERE player_id = ?
+                """, A);
+        assertThat(infoA.get("player_current_elo")).isNotEqualTo(infoA.get("player_current_seasonal_elo"));
+    }
+
     private KickerMatchRequestDTO request(UUID player1A, UUID player2A, UUID player1B, UUID player2B) {
         KickerMatchRequestDTO request = new KickerMatchRequestDTO();
         request.setPlayer1AId(player1A);
@@ -135,6 +177,12 @@ class KickerMatchServiceDefaultAccessCodeUsageTests {
     private Integer eloAfter(String table, KickerMatches match, UUID player) {
         return jdbcTemplate.queryForObject(
                 "SELECT elo_after_match FROM " + table + " WHERE match_id = ? AND player_id = ?", Integer.class,
+                match.getId(), player);
+    }
+
+    private Integer eloBefore(String table, KickerMatches match, UUID player) {
+        return jdbcTemplate.queryForObject(
+                "SELECT elo_before_match FROM " + table + " WHERE match_id = ? AND player_id = ?", Integer.class,
                 match.getId(), player);
     }
 
