@@ -86,11 +86,7 @@ public class PlayerControllerV1 {
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<Void> deletePlayer(@PathVariable UUID id) {
-        try {
-            playerService.deletePlayer(id);
-        } catch (RuntimeException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
-        }
+        playerService.deletePlayer(id);
         return ResponseEntity.noContent().build();
     }
 

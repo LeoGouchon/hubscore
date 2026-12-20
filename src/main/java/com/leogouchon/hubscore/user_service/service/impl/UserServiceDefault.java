@@ -1,6 +1,7 @@
 package com.leogouchon.hubscore.user_service.service.impl;
 
 import com.leogouchon.hubscore.user_service.entity.Users;
+import com.leogouchon.hubscore.user_service.exception.UserNotFoundException;
 import com.leogouchon.hubscore.user_service.repository.UserRepository;
 import com.leogouchon.hubscore.user_service.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,16 +57,11 @@ public class UserServiceDefault implements UserService {
         return userRepository.save(existingUsers);
     }
 
-    public void deleteUser(UUID id) throws RuntimeException {
-        try {
-            if (userRepository.existsById(id)) {
-                userRepository.deleteById(id);
-            } else {
-                throw new RuntimeException("User not found with id: " + id);
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Error occurred while deleting user with id: " + id, e);
+    public void deleteUser(UUID id) {
+        if (!userRepository.existsById(id)) {
+            throw new UserNotFoundException();
         }
+        userRepository.deleteById(id);
     }
 
     public Page<Users> getUsers(int page, int size) {

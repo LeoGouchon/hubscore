@@ -5,6 +5,7 @@ import com.leogouchon.hubscore.player_service.entity.PlayerKickerInformations;
 import com.leogouchon.hubscore.player_service.entity.PlayerTeam;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import com.leogouchon.hubscore.player_service.entity.Teams;
+import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.player_service.repository.PlayerKickerInformationsRepository;
 import com.leogouchon.hubscore.player_service.repository.PlayerRepository;
 import com.leogouchon.hubscore.player_service.repository.PlayerTeamRepository;
@@ -71,34 +72,29 @@ public class PlayerServiceDefault implements PlayerService {
 
     @Transactional
     @Override
-    public Players createPlayer(PlayerRequestDTO player) throws RuntimeException {
+    public Players createPlayer(PlayerRequestDTO player) {
         if (player.getFirstname() == null || player.getLastname() == null) {
-            throw new RuntimeException("Firstname and lastname must not be null");
+            throw new IllegalArgumentException("Firstname and lastname must not be null");
         }
-        try {
-            String firstname = player.getFirstname().trim();
-            String lastname = player.getLastname().trim();
-            Players savedPlayer = playerRepository.save(new Players(firstname, lastname));
-            List<UUID> teamIds = player.getTeamIds() == null ? Collections.emptyList() : player.getTeamIds();
-            teamIds.forEach(teamId -> {
-                Optional<Teams> teamsOpt = teamRepository.findById(teamId);
-                teamsOpt.ifPresent(team -> {
-                    PlayerTeam playerTeamNew = new PlayerTeam(savedPlayer, team);
-                    playerTeamRepository.save(playerTeamNew);
-                });
+        String firstname = player.getFirstname().trim();
+        String lastname = player.getLastname().trim();
+        Players savedPlayer = playerRepository.save(new Players(firstname, lastname));
+        List<UUID> teamIds = player.getTeamIds() == null ? Collections.emptyList() : player.getTeamIds();
+        teamIds.forEach(teamId -> {
+            Optional<Teams> teamsOpt = teamRepository.findById(teamId);
+            teamsOpt.ifPresent(team -> {
+                PlayerTeam playerTeamNew = new PlayerTeam(savedPlayer, team);
+                playerTeamRepository.save(playerTeamNew);
             });
-            return savedPlayer;
-        } catch (RuntimeException e) {
-            throw new RuntimeException("Failed to create player", e);
-        }
+        });
+        return savedPlayer;
     }
 
-    public void deletePlayer(UUID id) throws RuntimeException {
-        if (playerRepository.existsById(id)) {
-            playerRepository.deleteById(id);
-        } else {
-            throw new RuntimeException("Player not found with id: " + id);
+    public void deletePlayer(UUID id) {
+        if (!playerRepository.existsById(id)) {
+            throw new PlayerNotFoundException();
         }
+        playerRepository.deleteById(id);
     }
 
     public List<Players> getUnassociatedPlayers(String sport, String teamId) {
