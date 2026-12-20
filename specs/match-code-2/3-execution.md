@@ -1,6 +1,6 @@
 # Journal d'exécution : création et compteur d'usages des codes d'accès
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
@@ -22,6 +22,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 5** : faite. Commit `fix(kicker): create access codes for the signed-in admin`. Vérification :
   `KickerMatchAccessCodeControllerTests` 6 tests verts ; `./mvnw -B test` → `BUILD SUCCESS`, 249 tests, 0 échec,
   0 ignoré.
+- **Tâche 6** : faite, sans commit de code (rien à changer). `grep -rn "AuthenticationPrincipal Users" src` → aucun
+  résultat ; `./mvnw -B test` (Docker démarré) → `BUILD SUCCESS`, 249 tests, 0 échec, 0 erreur, 0 ignoré, dont les 3
+  tests de `KickerMatchServiceDefaultAccessCodeUsageTests` exécutés sur PostgreSQL.
 
 ## Décisions
 
@@ -43,4 +46,14 @@ Chaque commentaire `shortcut:` laissé dans le code :
 
 ## Bilan
 
-À remplir quand toutes les tâches sont faites.
+- **Construit** : le compteur d'usages d'un code et sa date de dernière utilisation (= date du match) sont mis à jour,
+  par retrait du `flush()` / `clear()` du calcul de l'ELO saisonnier (sans repli) ; l'utilisateur courant est résolu
+  depuis le `Jwt` (`UserService.findByIdentityUserId`) pour la création d'un match et d'un code ; la création d'un code
+  répond `201` et un doublon, détecté à l'avance ou en concurrence, `409`.
+- **À regarder en priorité** : ELO global et saisonnier après création sur une vraie base (`make dev`), en particulier
+  les matchs 2 contre 2 et les joueurs sans ligne `player_kicker_informations` ; le `saveAndFlush` + traduction de
+  `DataIntegrityViolationException` (transaction annulée, aucun texte SQL) ; les vérifications en conditions réelles
+  avec un jeton `ADMIN` (création de code, `usage_count` en base).
+- **Hors plan, repéré** : `docs/conventions/testing.md` affirme encore que `spring-security-test` manque au `pom.xml`,
+  alors que les tests `jwt()` l'utilisent : à corriger en vérification. L'OpenAPI de `POST /api/v1/kicker/matches`
+  annonce `200` au lieu de `201` (dette existante, non touchée).
