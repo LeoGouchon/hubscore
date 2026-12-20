@@ -9,6 +9,7 @@ import com.leogouchon.hubscore.kicker_match_service.dto.controller_params.Player
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchService;
 import com.leogouchon.hubscore.user_service.entity.Users;
+import com.leogouchon.hubscore.user_service.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -26,6 +27,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -42,12 +44,15 @@ import java.util.UUID;
 public class KickerMatchController {
 
     private final KickerMatchService matchService;
+    private final UserService userService;
 
     @Autowired
     public KickerMatchController(
-            KickerMatchService matchService
+            KickerMatchService matchService,
+            UserService userService
     ) {
         this.matchService = matchService;
+        this.userService = userService;
     }
 
     @Operation(
@@ -100,7 +105,9 @@ public class KickerMatchController {
             }
     )
     @PostMapping
-    public ResponseEntity<KickerMatchResponseDTO> createMatch(@Valid @RequestBody KickerMatchRequestDTO matchRequest, @AuthenticationPrincipal Users createdByUser) {
+    public ResponseEntity<KickerMatchResponseDTO> createMatch(@Valid @RequestBody KickerMatchRequestDTO matchRequest, @AuthenticationPrincipal Jwt jwt) {
+        // a valid token without a hubscore account still creates the match, without creator
+        Users createdByUser = userService.findByIdentityUserId(UUID.fromString(jwt.getSubject())).orElse(null);
         KickerMatches createdMatch = matchService.createMatch(
                 matchRequest.getPlayer1AId(),
                 matchRequest.getPlayer2AId(),

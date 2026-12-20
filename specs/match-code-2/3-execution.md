@@ -13,6 +13,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   → `BUILD SUCCESS`, 237 tests, 0 échec, 0 ignoré ; repli non nécessaire.
 - **Tâche 2** : faite. Commit `feat(user): find a user by identity user id`. Vérification :
   `UserServiceDefaultTests` 2 tests verts ; `./mvnw -B test` → `BUILD SUCCESS`, 239 tests, 0 échec, 0 ignoré.
+- **Tâche 3** : faite. Commit `fix(kicker): record the creator of a match created by a signed-in user`.
+  Vérification : `KickerMatchControllerTests` 11 tests verts ; `./mvnw -B test` → `BUILD SUCCESS`, 242 tests, 0 échec,
+  0 ignoré.
 
 ## Décisions
 
@@ -20,6 +23,8 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 
 - **Tâche 1** : `KickerMatchServiceDefaultPublicCreateTests` réorganisé avec un `@BeforeEach` commun aux deux tests ;
   évite de dupliquer la construction du service ; sans effet sur le comportement testé.
+- **Tâche 3** : la ligne 24 de `docs/tech-debt.md` garde seulement la création de code (`_À confirmer_` retiré : le bug
+  est confirmé par le brief) ; elle disparaît en tâche 5.
 
 ## Raccourcis
 
