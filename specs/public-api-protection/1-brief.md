@@ -250,6 +250,10 @@ de droits.
 - **Dette de la zone traitée dans la feature** (Q10 a) : comparaison du secret, CORS en double, messages distincts du
   code d'accès.
 - **Erreur inattendue en `500` générique** (Q15 a), conformément à la convention des erreurs.
+- **Ressource introuvable en `404`** (ajouté à la planification) : un joueur inconnu sur
+  `GET /api/v1/kicker/stats/player/{id}` et un utilisateur inconnu sur `DELETE /api/v1/users/{id}` passent de `400` à
+  `404`, par une exception nommée, comme le veut la convention. kicker-app ne distingue pas ces deux statuts et
+  n'appelle pas `DELETE /users`.
 - **Preuves** : banc nginx local dans `vps-infra` (Q27 a), dépassement volontaire en production (Q30 a), provisioning
   prouvé par l'utilisateur (Q36 a).
 - **La description de la PR liste toutes les étapes du déploiement** (demande de l'utilisateur à la validation) :
