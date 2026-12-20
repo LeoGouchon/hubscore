@@ -1,6 +1,6 @@
 # Journal d'exécution : création et compteur d'usages des codes d'accès
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
@@ -66,6 +66,9 @@ Chaque commentaire `shortcut:` laissé dans le code :
   les matchs 2 contre 2 et les joueurs sans ligne `player_kicker_informations` ; le `saveAndFlush` + traduction de
   `DataIntegrityViolationException` (transaction annulée, aucun texte SQL) ; les vérifications en conditions réelles
   avec un jeton `ADMIN` (création de code, `usage_count` en base).
+- **Correction après vérification (tâche 7)** : le test PostgreSQL couvre maintenant des joueurs avec un historique
+  (ligne `player_kicker_informations` existante, saison passée) et un ELO global distinct du saisonnier ; il échoue si
+  le `flush()` / `clear()` revient ou si global et saisonnier sont inversés.
 - **Hors plan, repéré** : `docs/conventions/testing.md` affirme encore que `spring-security-test` manque au `pom.xml`,
   alors que les tests `jwt()` l'utilisent : à corriger en vérification. L'OpenAPI de `POST /api/v1/kicker/matches`
   annonce `200` au lieu de `201` (dette existante, non touchée).
