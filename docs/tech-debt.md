@@ -47,7 +47,7 @@ nettoyage.
 | Bean instancié avec `new` ou injecté par sa classe concrète | `EloMatrixServiceDefault` | Injecter `EloCalculatorService` |
 | `try/catch` qui renvoie une `RuntimeException` générique ; `throws RuntimeException` | `UserServiceDefault.deleteUser`, `PlayerServiceDefault.createPlayer`, `MeController` | Exceptions nommées, pas d'enveloppe |
 | Seed de dev en migration versionnée `V9999` : toute nouvelle migration est ignorée sur une base locale qui l'a chargé | `src/main/resources/db/dev-data/V9999__seed_dev_data.sql` | `R__seed_dev_data.sql` idempotent (ou callback `afterMigrate`) |
-| springdoc 2.5.0 annoncé incompatible avec Spring Boot 3.4 (`/v3/api-docs` en erreur dès qu'un `@RestControllerAdvice` existe). _À confirmer_ | `pom.xml` | springdoc 2.7 ou 2.8 |
+| springdoc 2.5.0 annoncé incompatible avec Spring Boot 3.4 (`/v3/api-docs` en erreur dès qu'un `@RestControllerAdvice` existe) : confirmé, `NoSuchMethodError` sur `ControllerAdviceBean` (vérification de `match-code-2`) | `pom.xml` | springdoc 2.7 ou 2.8 |
 | Requêtes dans des boucles (N+1) | `KickerStatServiceDefault` (`getLastFiveResultsByPlayerId` par joueur, `getPlayer` par duo) | Une requête groupée |
 | Code dupliqué entre classement global et saisonnier, et dans le calcul de l'ELO d'un match à sa création (global et saisonnier) | `KickerStatServiceDefault`, `GlobalKickerEloService.calculateElo`, `SeasonalKickerEloService.calculateElo` | Factoriser le classement ; la création utilise `EloCalculatorService.calculateDeltas`, comme le recalcul |
 | Annotations Jackson sur des entités ; constructeurs publics sans argument | `Players`, `PlayerTeam`, `KickerMatches`, `Teams`… | À retirer une fois les entités plus exposées |
