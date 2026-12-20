@@ -5,12 +5,14 @@ import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatchAccessCode
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatchAccessCodeStatus;
 import com.leogouchon.hubscore.kicker_match_service.exception.InactiveKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
+import com.leogouchon.hubscore.kicker_match_service.exception.KickerMatchAccessCodeAlreadyExistsException;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchAccessCodeRepository;
 import com.leogouchon.hubscore.kicker_match_service.service.impl.KickerMatchAccessCodeServiceDefault;
 import com.leogouchon.hubscore.user_service.entity.Users;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -38,12 +40,12 @@ class KickerMatchAccessCodeServiceDefaultTests {
     @Test
     void should_create_custom_code_normalized_to_uppercase() {
         when(repository.existsByCode("SUMMER2026")).thenReturn(false);
-        when(repository.save(any(KickerMatchAccessCode.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.saveAndFlush(any(KickerMatchAccessCode.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.createCode("summer2026", 8, null, admin);
 
         ArgumentCaptor<KickerMatchAccessCode> captor = ArgumentCaptor.forClass(KickerMatchAccessCode.class);
-        verify(repository).save(captor.capture());
+        verify(repository).saveAndFlush(captor.capture());
         KickerMatchAccessCode savedCode = captor.getValue();
 
         assertThat(savedCode.getCode()).isEqualTo("SUMMER2026");
@@ -54,12 +56,12 @@ class KickerMatchAccessCodeServiceDefaultTests {
     @Test
     void should_generate_code_when_no_custom_code_is_provided() {
         when(repository.existsByCode(any())).thenReturn(false);
-        when(repository.save(any(KickerMatchAccessCode.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.saveAndFlush(any(KickerMatchAccessCode.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.createCode(null, 12, null, admin);
 
         ArgumentCaptor<KickerMatchAccessCode> captor = ArgumentCaptor.forClass(KickerMatchAccessCode.class);
-        verify(repository).save(captor.capture());
+        verify(repository).saveAndFlush(captor.capture());
 
         assertThat(captor.getValue().getCode()).hasSize(12);
         assertThat(captor.getValue().getCode()).matches("^[A-Z0-9]+$");
@@ -67,13 +69,24 @@ class KickerMatchAccessCodeServiceDefaultTests {
 
     @Test
     void should_reject_duplicate_custom_code() {
-        when(repository.existsByCode("DUPLICATE")).thenReturn(true);
+        when(repository.existsByCode("TAKEN")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.createCode("duplicate", 8, null, admin))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Access code already exists");
+        assertThatThrownBy(() -> service.createCode("taken", 8, null, admin))
+                .isInstanceOf(KickerMatchAccessCodeAlreadyExistsException.class)
+                .hasMessage("Access code already exists");
 
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void should_reject_duplicate_code_when_created_concurrently() {
+        when(repository.existsByCode("TAKEN")).thenReturn(false);
+        when(repository.saveAndFlush(any(KickerMatchAccessCode.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint"));
+
+        assertThatThrownBy(() -> service.createCode("taken", 8, null, admin))
+                .isInstanceOf(KickerMatchAccessCodeAlreadyExistsException.class)
+                .hasMessage("Access code already exists");
     }
 
     @Test
@@ -125,13 +138,14 @@ class KickerMatchAccessCodeServiceDefaultTests {
     }
 
     @Test
-    void should_mark_code_used() {
+    void should_mark_code_used_at_given_date() {
         KickerMatchAccessCode accessCode = new KickerMatchAccessCode("USED", admin, null);
+        Timestamp usedAt = Timestamp.valueOf("2026-12-20 10:15:00");
 
-        service.markCodeUsed(accessCode);
+        service.markCodeUsed(accessCode, usedAt);
 
         assertThat(accessCode.getUsageCount()).isEqualTo(1);
-        assertThat(accessCode.getLastUsedAt()).isNotNull();
+        assertThat(accessCode.getLastUsedAt()).isEqualTo(usedAt);
     }
 
     @Test

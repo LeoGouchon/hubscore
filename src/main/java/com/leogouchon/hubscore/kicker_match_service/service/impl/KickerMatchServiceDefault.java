@@ -127,7 +127,7 @@ public class KickerMatchServiceDefault implements KickerMatchService {
                 null
         );
 
-        accessCodeService.markCodeUsed(accessCode);
+        accessCodeService.markCodeUsed(accessCode, match.getCreatedAt());
         return match;
     }
 

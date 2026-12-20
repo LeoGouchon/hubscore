@@ -74,7 +74,8 @@ Toute nouvelle écriture sur `kicker_matches` doit déclencher ce rafraîchissem
 
 Les écritures de service sont annotées `@Transactional` (Spring). Le recalcul complet de l'ELO (global, saisonnier,
 ELO courants) tient dans une seule transaction, celle de la suppression quand une suppression le déclenche. À la
-création d'un match, l'ELO saisonnier vide le contexte de persistance après chaque joueur (`flush` puis `clear`).
+création d'un match, l'ELO global et l'ELO saisonnier partagent le contexte de persistance de la transaction, sans le
+vider : le code d'accès chargé avant le match reste suivi et son compteur d'usages est bien enregistré.
 
 ## Base de test
 

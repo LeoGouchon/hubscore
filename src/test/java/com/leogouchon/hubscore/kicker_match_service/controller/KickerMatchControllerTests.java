@@ -10,8 +10,10 @@ import com.leogouchon.hubscore.kicker_match_service.dto.PublicKickerMatchRequest
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchService;
+import com.leogouchon.hubscore.user_service.entity.Users;
 import com.leogouchon.hubscore.user_service.repository.UserRepository;
 import com.leogouchon.hubscore.user_service.service.IdentityUserSynchronizer;
+import com.leogouchon.hubscore.user_service.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,12 +33,15 @@ import java.util.UUID;
 
 import static com.leogouchon.hubscore.testutil.TestKickerMatches.singlesMatch;
 import static com.leogouchon.hubscore.testutil.TestKickerMatchRequests.publicSinglesRequest;
+import static com.leogouchon.hubscore.testutil.TestKickerMatchRequests.singlesRequest;
 import static com.leogouchon.hubscore.testutil.TestPlayers.alice;
 import static com.leogouchon.hubscore.testutil.TestPlayers.bob;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -61,6 +66,9 @@ class KickerMatchControllerTests {
 
     @MockitoBean
     private KickerMatchService matchService;
+
+    @MockitoBean
+    private UserService userService;
 
     @MockitoBean
     private UserRepository userRepository;
@@ -140,6 +148,53 @@ class KickerMatchControllerTests {
     }
 
     @Test
+    void should_pass_creator_when_signed_in_user_creates_match() throws Exception {
+        UUID identityUserId = UUID.randomUUID();
+        Users user = new Users("user@mail.com");
+        when(userService.findByIdentityUserId(identityUserId)).thenReturn(Optional.of(user));
+        KickerMatches createdMatch = stubSignedInMatchCreation();
+
+        mockMvc.perform(post("/api/v1/kicker/matches")
+                        .with(jwt().jwt(j -> j.subject(identityUserId.toString()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(singlesRequest(
+                                createdMatch.getPlayer1A().getId(), createdMatch.getPlayer1B().getId(), 10, 6))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(createdMatch.getId().toString()));
+
+        verify(matchService).createMatch(any(), any(), any(), any(), eq(10), eq(6), same(user));
+    }
+
+    @Test
+    void should_create_match_without_creator_when_token_has_no_hubscore_account() throws Exception {
+        UUID identityUserId = UUID.randomUUID();
+        when(userService.findByIdentityUserId(identityUserId)).thenReturn(Optional.empty());
+        KickerMatches createdMatch = stubSignedInMatchCreation();
+
+        mockMvc.perform(post("/api/v1/kicker/matches")
+                        .with(jwt().jwt(j -> j.subject(identityUserId.toString()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(singlesRequest(
+                                createdMatch.getPlayer1A().getId(), createdMatch.getPlayer1B().getId(), 10, 6))))
+                .andExpect(status().isCreated());
+
+        verify(matchService).createMatch(any(), any(), any(), any(), eq(10), eq(6), isNull());
+    }
+
+    @Test
+    void should_return_unauthorized_when_creating_match_without_token() throws Exception {
+        mockMvc.perform(post("/api/v1/kicker/matches")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(singlesRequest(
+                                UUID.randomUUID(), UUID.randomUUID(), 10, 6))))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
     void should_delete_match_when_user_is_admin() throws Exception {
         UUID matchId = UUID.randomUUID();
 
@@ -174,6 +229,14 @@ class KickerMatchControllerTests {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(matchService);
+    }
+
+    private KickerMatches stubSignedInMatchCreation() {
+        KickerMatches createdMatch = singlesMatch(UUID.randomUUID(), alice(UUID.randomUUID()), bob(UUID.randomUUID()), 10, 6);
+        when(matchService.createMatch(any(), any(), any(), any(), any(), any(), any())).thenReturn(createdMatch);
+        when(matchService.getMatchResponseDTO(createdMatch.getId()))
+                .thenReturn(Optional.of(new KickerMatchResponseDTO(createdMatch, 0, 0)));
+        return createdMatch;
     }
 
     private static KickerMatchResponseDTO matchWithWinChance(double winChanceTeamA) {

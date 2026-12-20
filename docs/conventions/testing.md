@@ -14,9 +14,6 @@ Ce qui doit être testé, et comment écrire les tests. La suite tourne avec `./
 - `pom.xml` : `spring-boot-starter-test` (JUnit 5, Mockito, AssertJ, MockMvc) et `spring-security-test` (`jwt()`).
 - `.github/workflows/tests.yml` : CI sur chaque PR et push vers `dev` et `main`.
 
-**État** : ⚠️ `spring-security-test` n'est pas encore dans `pom.xml` : à ajouter (scope `test`) avec le premier test de
-droits.
-
 ## La règle
 
 Tout code nouveau ou modifié est testé dans la même tâche que lui, avant ou après le code :
@@ -86,9 +83,10 @@ class KickerMatchControllerTests {
   (`jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))`).
 - On vérifie le statut, les champs utiles du JSON (`jsonPath`) et l'appel au service avec les bons arguments.
 
-**État** : ⚠️ deux tests de controller (`KickerMatchControllerTests`, `KickerAchievementControllerTests`), filtres de
-sécurité actifs. Seul `KickerMatchControllerTests` teste des droits (`jwt()` : suppression et recalcul refusés en
-`403` à un `USER`, `401` sans jeton) ; les autres controllers n'en ont pas encore.
+**État** : ⚠️ trois tests de controller (`KickerMatchControllerTests`, `KickerAchievementControllerTests`,
+`KickerMatchAccessCodeControllerTests`), filtres de sécurité actifs. Les droits sont testés sur les matchs (`jwt()` :
+suppression et recalcul refusés en `403` à un `USER`, `401` sans jeton) et sur la création d'un code d'accès (`403` à
+un `USER`, `401` sans jeton) ; les autres controllers n'en ont pas encore.
 
 ## Tests de requêtes
 

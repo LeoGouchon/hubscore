@@ -8,7 +8,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -35,6 +37,12 @@ public class UserServiceDefault implements UserService {
 
     public Users getUserById(UUID id) {
         return userRepository.findById(id).orElse(null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Users> findByIdentityUserId(UUID identityUserId) {
+        return userRepository.findByIdentityUserId(identityUserId);
     }
 
     public Users updateUser(Users user) {

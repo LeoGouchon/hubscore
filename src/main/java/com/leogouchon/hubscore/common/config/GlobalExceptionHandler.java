@@ -3,6 +3,7 @@ package com.leogouchon.hubscore.common.config;
 import com.leogouchon.hubscore.common.dto.ApiErrorResponseDTO;
 import com.leogouchon.hubscore.kicker_match_service.exception.InactiveKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
+import com.leogouchon.hubscore.kicker_match_service.exception.KickerMatchAccessCodeAlreadyExistsException;
 import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -38,6 +39,12 @@ public class GlobalExceptionHandler {
     })
     public ResponseEntity<ApiErrorResponseDTO> handleKickerMatchAccessCodeException(RuntimeException e) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiErrorResponseDTO(e.getMessage()));
+    }
+
+    @ExceptionHandler(KickerMatchAccessCodeAlreadyExistsException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleKickerMatchAccessCodeAlreadyExistsException(
+            KickerMatchAccessCodeAlreadyExistsException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponseDTO(e.getMessage()));
     }
 
     @ExceptionHandler(PlayerNotFoundException.class)
