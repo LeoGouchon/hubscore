@@ -29,7 +29,7 @@ import java.util.stream.Stream;
 
 @Service
 @Qualifier("globalEloService")
-// Global first, as at match creation: the seasonal service clears the persistence context.
+// Global first, as in the full recalculation.
 @Order(1)
 public class GlobalKickerEloService implements KickerEloService {
     private final KickerEloRepository kickerEloRepository;
