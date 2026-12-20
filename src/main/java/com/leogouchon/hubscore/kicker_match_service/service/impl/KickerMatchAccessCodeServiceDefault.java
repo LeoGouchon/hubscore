@@ -76,8 +76,8 @@ public class KickerMatchAccessCodeServiceDefault implements KickerMatchAccessCod
 
     @Override
     @Transactional
-    public void markCodeUsed(KickerMatchAccessCode accessCode) {
-        accessCode.markUsed();
+    public void markCodeUsed(KickerMatchAccessCode accessCode, Timestamp usedAt) {
+        accessCode.markUsed(usedAt);
     }
 
     private String generateUniqueCode(int length) {

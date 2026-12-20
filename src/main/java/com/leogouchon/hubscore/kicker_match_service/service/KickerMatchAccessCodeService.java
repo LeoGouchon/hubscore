@@ -17,5 +17,5 @@ public interface KickerMatchAccessCodeService {
 
     KickerMatchAccessCode getActiveCodeForUse(String code);
 
-    void markCodeUsed(KickerMatchAccessCode accessCode);
+    void markCodeUsed(KickerMatchAccessCode accessCode, Timestamp usedAt);
 }

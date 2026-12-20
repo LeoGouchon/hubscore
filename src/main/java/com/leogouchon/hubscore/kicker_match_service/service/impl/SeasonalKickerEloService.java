@@ -12,7 +12,6 @@ import com.leogouchon.hubscore.player_service.entity.PlayerKickerInformations;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import com.leogouchon.hubscore.player_service.repository.PlayerKickerInformationsRepository;
 import com.leogouchon.hubscore.player_service.service.PlayerService;
-import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.annotation.Order;
@@ -36,19 +35,16 @@ public class SeasonalKickerEloService implements KickerEloService {
     private final PlayerKickerInformationsRepository playerKickerInformationsRepository;
     private final EloCalculatorService eloCalculator;
     private final KickerEloSeasonalRepository kickerEloSeasonalRepository;
-    private final EntityManager entityManager;
     private final PlayerService playerService;
 
     @Autowired
     public SeasonalKickerEloService(
-            EntityManager entityManager,
             PlayerKickerInformationsRepository playerKickerInformationsRepository,
             KickerEloSeasonalRepository kickerEloSeasonalRepository,
             EloCalculatorService eloCalculatorService,
             PlayerService playerService) {
         this.playerKickerInformationsRepository = playerKickerInformationsRepository;
         this.kickerEloSeasonalRepository = kickerEloSeasonalRepository;
-        this.entityManager = entityManager;
         this.eloCalculator = eloCalculatorService;
         this.playerService = playerService;
     }
@@ -124,9 +120,6 @@ public class SeasonalKickerEloService implements KickerEloService {
         elo.setSeasonYear(KickerSeason.of(match.getCreatedAt()).year());
 
         kickerEloSeasonalRepository.save(elo);
-
-        entityManager.flush();
-        entityManager.clear();
 
         PlayerKickerInformations info = playerKickerInformationsRepository.findById(player.getId())
                 .orElseGet(() -> new PlayerKickerInformations(player));

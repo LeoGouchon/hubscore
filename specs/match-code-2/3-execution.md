@@ -1,0 +1,30 @@
+# Journal d'exécution : création et compteur d'usages des codes d'accès
+
+- **Statut** : en cours (cycle des statuts : `specs/README.md`)
+- **Plan** : [2-plan.md](2-plan.md)
+
+## Tâches
+
+Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'est pas faite.
+
+- **Tâche 1** : faite. Commit `fix(kicker): count access code usage when a match is created`. Reproduction : avant le
+  correctif, `KickerMatchServiceDefaultAccessCodeUsageTests` échoue sur 2 tests (`usage_count` à 0 au lieu de 1 et 2).
+  Après retrait du `flush()` / `clear()` : 3 tests PostgreSQL verts. Vérification : `./mvnw -B test` (Docker démarré)
+  → `BUILD SUCCESS`, 237 tests, 0 échec, 0 ignoré ; repli non nécessaire.
+
+## Décisions
+
+Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
+
+- **Tâche 1** : `KickerMatchServiceDefaultPublicCreateTests` réorganisé avec un `@BeforeEach` commun aux deux tests ;
+  évite de dupliquer la construction du service ; sans effet sur le comportement testé.
+
+## Raccourcis
+
+Chaque commentaire `shortcut:` laissé dans le code :
+
+- aucun.
+
+## Bilan
+
+À remplir quand toutes les tâches sont faites.

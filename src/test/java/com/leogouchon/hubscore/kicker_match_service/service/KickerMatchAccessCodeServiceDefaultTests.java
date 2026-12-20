@@ -125,13 +125,14 @@ class KickerMatchAccessCodeServiceDefaultTests {
     }
 
     @Test
-    void should_mark_code_used() {
+    void should_mark_code_used_at_given_date() {
         KickerMatchAccessCode accessCode = new KickerMatchAccessCode("USED", admin, null);
+        Timestamp usedAt = Timestamp.valueOf("2026-12-20 10:15:00");
 
-        service.markCodeUsed(accessCode);
+        service.markCodeUsed(accessCode, usedAt);
 
         assertThat(accessCode.getUsageCount()).isEqualTo(1);
-        assertThat(accessCode.getLastUsedAt()).isNotNull();
+        assertThat(accessCode.getLastUsedAt()).isEqualTo(usedAt);
     }
 
     @Test

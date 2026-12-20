@@ -10,7 +10,6 @@ import com.leogouchon.hubscore.player_service.repository.PlayerKickerInformation
 import com.leogouchon.hubscore.player_service.service.PlayerService;
 import com.leogouchon.hubscore.testutil.TestKickerMatches;
 import com.leogouchon.hubscore.testutil.TestPlayers;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -44,7 +43,6 @@ class SeasonalKickerEloServiceTests {
         kickerEloSeasonalRepository = mock(KickerEloSeasonalRepository.class);
         playerService = mock(PlayerService.class);
         service = new SeasonalKickerEloService(
-                mock(EntityManager.class),
                 mock(PlayerKickerInformationsRepository.class),
                 kickerEloSeasonalRepository,
                 new EloCalculatorDefault(),

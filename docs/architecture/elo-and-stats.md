@@ -127,5 +127,6 @@ Les classements de saison ne sont pas concernés.
 
 Un admin crée un code (fourni ou généré, 4 à 64 caractères alphanumériques, mis en majuscules), avec une date
 d'expiration facultative. `POST /api/v1/kicker/matches/public` crée un match avec ce code : le code est verrouillé en
-lecture, refusé s'il est inconnu (`401`), révoqué ou expiré (`401`), et son compteur d'usages augmente. Un code expiré
+lecture, refusé s'il est inconnu (`401`), révoqué ou expiré (`401`), puis son compteur d'usages augmente et sa date de dernière utilisation prend la date du match
+(rien ne change si la création du match échoue). Un code expiré
 passe au statut `REVOKED` (raison `EXPIRED`) à sa prochaine lecture ; un admin peut le révoquer (raison `MANUAL`).
