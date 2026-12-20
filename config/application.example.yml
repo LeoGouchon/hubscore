@@ -34,7 +34,7 @@ identity:
   internal-url: ${IDENTITY_INTERNAL_URL:${IDENTITY_ISSUER:http://localhost:8081}}
   jwk-set-uri: ${IDENTITY_JWK_SET_URI:${IDENTITY_ISSUER:http://localhost:8081}/oauth2/jwks}
   audience: ${IDENTITY_AUDIENCE:default-api}
-  provisioning-secret: ${BACKEND_PROVISIONING_SECRET:hubscore-secret}
+  provisioning-secret: ${BACKEND_PROVISIONING_SECRET:}
   identity-client-id: ${IDENTITY_CLIENT_ID:hubscore-client}
 
 hubscore:

@@ -5,6 +5,7 @@ import com.leogouchon.hubscore.kicker_match_service.exception.InactiveKickerMatc
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.exception.KickerMatchAccessCodeAlreadyExistsException;
 import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
+import com.leogouchon.hubscore.user_service.exception.InvalidProvisioningSecretException;
 import com.leogouchon.hubscore.user_service.exception.UserNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -115,6 +116,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(UserNotFoundException.class)
     public ResponseEntity<ApiErrorResponseDTO> handleUserNotFoundException(UserNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponseDTO(e.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidProvisioningSecretException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleInvalidProvisioningSecretException(
+            InvalidProvisioningSecretException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiErrorResponseDTO(e.getMessage()));
     }
 
     @ExceptionHandler(EntityNotFoundException.class)

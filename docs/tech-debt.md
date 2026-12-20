@@ -83,7 +83,6 @@ nettoyage.
 | Tests sur H2 : la plupart des requêtes natives PostgreSQL et la vue matérialisée ne sont pas testées | Infrastructure Testcontainers en place ([ADR 0007](decisions/0007-tests-postgresql-testcontainers.md)) : couvrir les autres requêtes natives et la vue |
 | `testcontainers.version` fixée à la main dans `pom.xml` (Spring Boot 3.4.2 gère 1.20.x, incompatible avec Docker Engine 29+) | Retirer la propriété à la montée de Spring Boot |
 | `make test` ignore les tests PostgreSQL : le conteneur `tests` n'a pas accès à Docker | Monter le socket Docker dans le service `tests` (ou passer `make test` sur `./mvnw`) ; d'ici là, `./mvnw -B test` avec Docker démarré |
-| Les tests de couche H2 lisent le `config/application.yml` local (profil dev) : en local, `KickerMatchSpecificationsTest` tourne en `PostgreSQLDialect` sur H2 (erreurs de DDL dans les logs, sans échec) | `spring.config.location=classpath:/` sur ces tests, comme `HubscoreApplicationTests` et `KickerMatchRepositoryTests` |
 | Aucun formateur ni analyse statique | Spotless (ou Checkstyle) en CI |
 | La CI ne construit pas l'image Docker sur les PR | Ajouter un `docker build` au workflow de tests |
 | Limite de 200 lignes contrôlée uniquement pour les écritures de Claude Code | Le hook vit dans le plugin `gouchon` : ajouter un contrôle en CI pour `docs/**/*.md` |

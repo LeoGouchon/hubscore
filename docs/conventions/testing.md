@@ -115,8 +115,6 @@ class KickerMatchRepositoryTests {
   `make test` les ignore aussi (le conteneur `tests` n'a pas accès à Docker) : lance `./mvnw -B test` avec Docker
   démarré.
 
-**État** : ⚠️ `KickerMatchSpecificationsTest` passe par `@TestPropertySource` au lieu du profil `test`.
-
 ## Profil de test
 
 `src/main/resources` ne contient aucun `application.yml` : sans `@ActiveProfiles("test")`, un test de couche

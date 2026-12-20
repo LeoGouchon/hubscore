@@ -1,6 +1,7 @@
 package com.leogouchon.hubscore;
 
 import com.leogouchon.hubscore.common.config.CorsProperties;
+import com.leogouchon.hubscore.common.config.IdentityProvisioningProperties;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -10,7 +11,7 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @SpringBootApplication(scanBasePackages = "com.leogouchon.hubscore")
-@EnableConfigurationProperties(CorsProperties.class)
+@EnableConfigurationProperties({CorsProperties.class, IdentityProvisioningProperties.class})
 @EnableScheduling
 public class HubscoreApplication implements WebMvcConfigurer {
 

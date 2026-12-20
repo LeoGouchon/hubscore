@@ -18,6 +18,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   sans `@Validated` (`400`, pas `500`).
 - **Tâche 5** : faite. Commit `feat(players): restrict unlinked players to moderators and admins`. Vérification :
   `./mvnw -B test` ok (276 tests, 0 échec). `401` sans jeton et `403` pour `USER` obtenus sans toucher à `SecurityConfig`.
+- **Tâche 6** : faite. Commit `feat(users): harden identity provisioning`. Vérification : `./mvnw -B test` ok
+  (293 tests, 0 échec) ; ni `hubscore-secret` ni le secret de test dans la sortie de la suite.
 
 ## Décisions
 
@@ -49,6 +51,17 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   conforme arrive lié au service malgré le `@Valid`).
 - **Tâche 5** : `docs/architecture/security.md` mis à jour en plus d'`api.md` (liste des restrictions par rôle) ; son
   paragraphe obsolète « un refus `@PreAuthorize` sort en `400` » est laissé à la tâche 7, qui réécrit ce fichier.
+- **Tâche 6** : `@ConfigurationProperties("identity")` gardé tel que prévu : aucune autre classe de propriétés
+  `identity` n'existait ; `SecurityConfig` et `InvitationService` lisent toujours `identity.*` par `@Value` (dette
+  existante, hors périmètre). Coût si faux : un futur record `identity` devra fusionner avec celui-ci.
+- **Tâche 6** : `KickerMatchSpecificationsTest` passé au profil `test` (`spring.config.location=classpath:/`, comme
+  `KickerMatchRepositoryTests`) : il ne démarrait plus sans secret valide ; les deux mentions de dette qui le visaient
+  sont retirées (`testing.md`, `tech-debt.md`).
+- **Tâche 6** : `toString()` du record des propriétés masque le secret (hors plan), pour qu'il ne sorte jamais dans
+  un log.
+- **Tâche 6** : à noter pour la tâche 7 : `docs/conventions/code-style.md` et `docs/tech-debt.md` citent encore
+  `IdentityProvisioningController` parmi les lecteurs de `identity.*` par `@Value`. Le `make dev` local demandera un
+  `BACKEND_PROVISIONING_SECRET` d'au moins 32 caractères dans `.env` (ce worktree n'a pas encore de `.env`).
 
 ## Raccourcis
 
