@@ -1,6 +1,6 @@
 # Journal d'exécution : protection des API publiques
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
@@ -30,6 +30,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   `./check.sh` → 12 `PASS`, code de sortie 0, devant l'API de `make dev`. IP du client : l'API trace
   `Rejected access code (reason=unknown) from 172.23.0.1`, l'hôte vu par nginx (nginx `172.23.0.2`), et non la
   passerelle de son propre réseau ; un `X-Forwarded-For: 6.6.6.6` forgé est ignoré ; le code n'est pas dans le log.
+- **Tâche 10** : faite. Commit `docs: add tech debt for internal routes exposed by nginx` (`vps-infra`). Vérification :
+  relecture (noms des blocs `api.squash` et `api.auth` conformes à `api.conf`).
 
 ## Décisions
 
@@ -96,11 +98,33 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   absent des logs). Pour le banc, un secret aléatoire de 64 caractères est posé dans le `.env` de ce worktree et
   `server.forward-headers-strategy: native` dans son `config/application.yml` (fichiers ignorés par git). Le
   provisioning local depuis ce worktree ne marche plus tant que l'identity server local garde l'ancien secret.
+- **Tâche 10** : écrite dans la conversation, sans sous-agent (un fichier de deux lignes) ; écart au mode d'exécution
+  du plan sans effet sur le résultat.
 
 ## Raccourcis
 
 Chaque commentaire `shortcut:` laissé dans le code :
 
+- Aucun.
+
 ## Bilan
 
-À remplir quand toutes les tâches sont faites.
+**Construit** : côté hubscore (7 commits), un handler d'erreurs conforme à l'ADR 0006 (`500` générique, `409`, `404`
+nommés), un code d'accès durci (message unique, trace avec l'IP sans le code, 6 caractères minimum), des bornes
+d'entrée, `/players/unlinked` réservé, un provisioning durci (service, temps constant, secret ≥ 32 au démarrage), un
+CORS unique avec cache des pré-requêtes, HSTS laissé à nginx et la vraie IP du client. Côté `vps-infra` (3 commits),
+les limites nginx du bloc `api.hubscore`, les refus JSON, le `404` interne, HSTS, un banc local avec `check.sh`
+(12 `PASS`) et la dette. Suite : 296 tests, 0 échec (250 au départ).
+
+**À regarder en priorité en vérification** :
+
+1. Le **filtre avancé des matchs jamais lié** (préfixe `filter.`, décision de la tâche 4) : bug existant à présenter à
+   l'utilisateur (feature dédiée ou non).
+2. Le `GlobalExceptionHandler` réécrit : `IllegalArgumentException` renvoie son message tel quel, `EntityNotFoundException`
+   aussi ; toute autre `RuntimeException` non nommée passe en `500` (dont `getDuoStats`).
+3. La doc corrigée au-delà du plan par la tâche 7 (`overview.md`, `security.md`, `tech-debt.md`, conventions).
+4. Les étapes de déploiement à porter dans la description de la PR (secret ≥ 32 sur le VPS avant l'API, URL de
+   provisioning de l'identity server, puis nginx) et les points de la checklist utilisateur (jetons des rôles,
+   kicker-app à travers le banc, production).
+5. Les deux PR : hubscore (`feat/public-api-protection` → `dev`) et `vps-infra` (`feat/hubscore-api-protection` →
+   `main`).
