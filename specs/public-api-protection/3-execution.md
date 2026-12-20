@@ -23,6 +23,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 7** : faite. Commit `feat(security): single CORS config, preflight cache and forwarded client ip`.
   Vérification : `./mvnw -B test` ok (296 tests, 0 échec). Point de vigilance 3 : le CORS de Spring Security couvre ce
   qu'envoie kicker-app (`Authorization`, `Content-Type`, sans credentials).
+- **Tâche 8** : faite. Commit `feat(nginx): rate limit and harden the hubscore api` (dépôt `vps-infra`, branche
+  `feat/hubscore-api-protection`). Vérification : relecture du diff (seul le bloc `api.hubscore` change dans
+  `api.conf`) ; `nginx -t` ok sur les snippets et sur la conf complète avec un certificat jetable.
 
 ## Décisions
 
@@ -71,6 +74,13 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   erreurs, CORS), `project-structure.md`, `testing.md`, `code-style.md`, sommaire `architecture/README.md`, et deux
   lignes de dette (`try/catch` réduit à `MeController`, tests de controller manquants). Coût si faux : lignes à
   rétablir en relecture.
+- **Tâche 8** : la ligne de journal ne part pas dans le commit du code : celui-ci est dans `vps-infra`, le journal dans
+  hubscore (commit `docs(specs): log task 8 for public-api-protection`).
+- **Tâche 8** : `error_page 413 @hubscore_413` répété dans les deux `location` qui proxifient : comme `add_header`,
+  `error_page` n'est hérité que si le niveau n'en définit aucun, et l'`error_page 429` masquerait le `413` JSON.
+- **Tâche 8** : les `proxy_set_header` sont posés une fois au niveau `server` du snippet (hérités par les deux
+  `location`), au lieu d'être dupliqués. Le `404` de `/api/internal/` n'a pas d'en-tête CORS (non demandé).
+- **Tâche 8** : `vps-infra` n'a pas de `.gitattributes` ; les snippets sont stockés en LF (`core.autocrlf=true`).
 
 ## Raccourcis
 
