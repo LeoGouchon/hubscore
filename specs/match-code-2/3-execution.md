@@ -16,6 +16,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 3** : faite. Commit `fix(kicker): record the creator of a match created by a signed-in user`.
   Vérification : `KickerMatchControllerTests` 11 tests verts ; `./mvnw -B test` → `BUILD SUCCESS`, 242 tests, 0 échec,
   0 ignoré.
+- **Tâche 4** : faite. Commit `fix(kicker): answer 409 when an access code already exists`. Vérification :
+  `KickerMatchAccessCodeServiceDefaultTests` 10 tests verts ; `./mvnw -B test` → `BUILD SUCCESS`, 243 tests, 0 échec,
+  0 ignoré.
 
 ## Décisions
 
@@ -25,6 +28,9 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   évite de dupliquer la construction du service ; sans effet sur le comportement testé.
 - **Tâche 3** : la ligne 24 de `docs/tech-debt.md` garde seulement la création de code (`_À confirmer_` retiré : le bug
   est confirmé par le brief) ; elle disparaît en tâche 5.
+- **Tâche 4** : la ligne « `RuntimeException` en `400` » de `docs/tech-debt.md` ne cite plus
+  `KickerMatchAccessCodeServiceDefault.resolveCode` (doublon de code désormais en `409`), le reste de la ligne demeure ;
+  non prévu au plan, mais la doc doit suivre le code dans la même PR.
 
 ## Raccourcis
 
