@@ -93,6 +93,9 @@ public class KickerMatchServiceDefault implements KickerMatchService {
             throw new IllegalArgumentException("Players must be unique (2 or 4 distinct players)");
         }
 
+        // Lock before the match takes its date: a concurrent creation commits first and gets an earlier date, so the win
+        // chance computed below sees every earlier match. Taken after the INSERT, two concurrent creations would deadlock.
+        matchRepository.lockForEloRecalculation();
         KickerMatches match = new KickerMatches(
                 playerA1.get(),
                 playerA2.orElse(null),

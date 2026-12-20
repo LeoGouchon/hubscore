@@ -49,7 +49,9 @@ L'ELO courant de chaque joueur est aussi copié dans `player_kicker_informations
 
 Toute écriture de match passe par la façade `KickerEloRecalculationService`, qui enchaîne les données dérivées.
 
-- **Création** (connecté ou par code d'accès) : le match est enregistré, puis la façade (`handleMatchCreated`) calcule
+- **Création** (connecté ou par code d'accès) : le service verrouille `kicker_matches` (`lockForEloRecalculation`)
+  avant de dater le match, puis l'enregistre ; deux créations simultanées passent donc l'une après l'autre, dans
+  l'ordre de leurs dates. Ensuite la façade (`handleMatchCreated`) calcule
   l'ELO global puis saisonnier de ce match, puis sa chance de victoire, dans la même transaction. Après le commit, elle évalue les succès des
   joueurs du match (dans une nouvelle transaction : un échec est journalisé et ne retire pas le match), puis rafraîchit
   la vue matérialisée.
@@ -65,7 +67,7 @@ Toute écriture de match passe par la façade `KickerEloRecalculationService`, q
   les ELO courants par `PlayerService` (un joueur sans match revient à 1500). La façade recalcule ensuite la chance de
   victoire de tous les matchs, puis réévalue les succès de **tous** les joueurs. Le tout tient dans une seule transaction ; la vue matérialisée est rafraîchie après le commit.
 
-L'ordre des matchs est celui de `created_at`, puis de `id` pour les matchs enregistrés au même instant. Un match ne peut pas être inséré dans le passé.
+L'ordre des matchs est celui de `created_at` (obligatoire depuis `V23`), puis de `id` pour les matchs enregistrés au même instant. Un match ne peut pas être inséré dans le passé.
 
 ## Chance de victoire
 
@@ -89,8 +91,8 @@ Chaque match porte la chance de victoire de chaque équipe avant le match, disti
   la suppression et au recalcul, et à chaque démarrage (`KickerWinChanceScheduler`, hors profil `test`) :
   `recalculateWinChances` verrouille les écritures de match et réécrit toutes les chances sans l'ELO ; un échec est
   journalisé, l'application démarre et garde les valeurs précédentes.
-- **Créations simultanées** (limite connue) : deux matchs sans joueur commun peuvent être créés en même temps ; la
-  chance du second peut alors ignorer le premier, avec un effet minime, jusqu'au prochain recalcul ou démarrage.
+- **Créations simultanées** : la création prend le verrou des écritures de match avant de dater le match ; le second
+  match attend le commit du premier, a une date plus tardive et le voit dans son historique.
 
 ## Visibilité de l'ELO
 

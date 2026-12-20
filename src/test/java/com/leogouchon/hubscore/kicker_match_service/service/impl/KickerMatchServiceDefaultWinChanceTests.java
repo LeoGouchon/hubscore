@@ -178,6 +178,22 @@ class KickerMatchServiceDefaultWinChanceTests {
         assertThat(lockModes).contains("ShareRowExclusiveLock");
     }
 
+    @Test
+    void should_lock_matches_table_until_commit_when_creating_a_match() {
+        List<String> lockModes = transactionTemplate.execute(status -> {
+            matchService.createMatch(A, null, B, null, 10, 5, null);
+            // Same connection as the transaction: a concurrent creation waits for this commit before taking its date.
+            List<String> modes = jdbcTemplate.queryForList("""
+                    SELECT mode FROM pg_locks
+                    WHERE relation = 'kicker_matches'::regclass AND pid = pg_backend_pid()
+                    """, String.class);
+            status.setRollbackOnly();
+            return modes;
+        });
+
+        assertThat(lockModes).contains("ShareRowExclusiveLock");
+    }
+
     private static void assertReferenceWinChances(Map<UUID, Double> winChances) {
         assertThat(winChances).hasSize(MATCHES.size());
         for (ScenarioMatch match : MATCHES) {

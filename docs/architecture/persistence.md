@@ -50,8 +50,8 @@ Quatre mécanismes coexistent :
 
 1. **Requêtes dérivées** de Spring Data (`findByIdentityUserId`, `existsByCode`).
 2. **JPQL** avec `@Query` (`findLastElo`, `findAllByMatchIdIn`), et un verrou pessimiste sur la lecture d'un code
-   d'accès (`findLockedByCode`, `@Lock(PESSIMISTIC_WRITE)`) pour compter ses usages sans course. Le recalcul de l'ELO
-   et la suppression d'un match prennent, eux, un verrou de table jusqu'au commit (`lockForEloRecalculation`, SQL
+   d'accès (`findLockedByCode`, `@Lock(PESSIMISTIC_WRITE)`) pour compter ses usages sans course. Le recalcul de l'ELO,
+   la création et la suppression d'un match prennent, eux, un verrou de table jusqu'au commit (`lockForEloRecalculation`, SQL
    natif `LOCK TABLE kicker_matches IN SHARE ROW EXCLUSIVE MODE`) : les écritures concurrentes sur `kicker_matches`
    attendent, les lectures continuent.
 3. **SQL natif** (`nativeQuery = true`) pour les statistiques : classements, historique d'ELO, partenaires,

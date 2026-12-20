@@ -71,9 +71,22 @@ class KickerMatchServiceDefaultTests {
         assertThat(match.getPlayer1A()).isSameAs(alice);
         assertThat(match.getPlayer1B()).isSameAs(bob);
         InOrder inOrder = inOrder(matchRepository, eloRecalculationService);
+        inOrder.verify(matchRepository).lockForEloRecalculation();
         inOrder.verify(matchRepository).save(match);
         inOrder.verify(eloRecalculationService).handleMatchCreated(match);
         verifyNoMoreInteractions(eloRecalculationService);
+    }
+
+    @Test
+    void should_not_lock_matches_when_players_are_invalid() {
+        UUID unknown = UUID.randomUUID();
+        when(playerService.getPlayer(any())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.createMatch(unknown, null, unknown, null, 10, 7, null))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verify(matchRepository, never()).lockForEloRecalculation();
+        verify(matchRepository, never()).save(any());
     }
 
     @Test
