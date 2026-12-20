@@ -54,7 +54,8 @@ Règles de `SecurityConfig`, dans l'ordre :
 Les restrictions par rôle sont posées sur les méthodes avec `@PreAuthorize` (`@EnableMethodSecurity`) :
 
 - `ADMIN` : codes d'accès, suppression de match, recalcul de l'ELO, changement de rôle ;
-- `ADMIN` ou `MODERATOR` : création d'invitation.
+- `ADMIN` ou `MODERATOR` : création d'invitation, liste des joueurs sans compte (`GET /api/v1/players/unlinked`,
+  seul `GET` réservé sous une route publique).
 
 Le détail par endpoint est dans [api.md](api.md).
 

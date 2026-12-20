@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -90,6 +91,10 @@ public class PlayerControllerV1 {
 
     @GetMapping("/unlinked")
     @ApiResponse(responseCode = "200", description = "Players without linked user found")
+    @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
+    @ApiResponse(responseCode = "403", description = "Forbidden", content = {@Content(schema = @Schema())})
+    @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
     public ResponseEntity<List<Players>> getUnassociatedPlayers(
             @RequestParam(name = "sport", required = false) String sport,
             @RequestParam(name = "teamId", required = false) String teamId

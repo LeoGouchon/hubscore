@@ -16,6 +16,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 4** : faite. Commit `feat(kicker): bound match filter lists`. Vérification : `./mvnw -B test` ok
   (271 tests, 0 échec). Requête sans filtre toujours `200` (point de vigilance 1) ; `@Size` sur `playerIds` évalué
   sans `@Validated` (`400`, pas `500`).
+- **Tâche 5** : faite. Commit `feat(players): restrict unlinked players to moderators and admins`. Vérification :
+  `./mvnw -B test` ok (276 tests, 0 échec). `401` sans jeton et `403` pour `USER` obtenus sans toucher à `SecurityConfig`.
 
 ## Décisions
 
@@ -45,6 +47,8 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   à `docs/tech-debt.md`. Coût si faux : l'utilisateur peut vouloir corriger la liaison dans une feature dédiée.
 - **Tâche 4** : test ajouté hors plan, `should_pass_filter_groups_to_service_when_filter_is_within_bounds` (un filtre
   conforme arrive lié au service malgré le `@Valid`).
+- **Tâche 5** : `docs/architecture/security.md` mis à jour en plus d'`api.md` (liste des restrictions par rôle) ; son
+  paragraphe obsolète « un refus `@PreAuthorize` sort en `400` » est laissé à la tâche 7, qui réécrit ce fichier.
 
 ## Raccourcis
 

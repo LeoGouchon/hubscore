@@ -37,10 +37,14 @@ Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.m
 | -------------------------------------------------- | ------ | ----------------------------------------------------- |
 | `GET /api/v1/players?page&size&sport&teamId`       | public | liste paginée (`size` 1 à 50)                         |
 | `GET /api/v1/players/{id}`                         | public | un joueur                                             |
-| `GET /api/v1/players/unlinked?sport&teamId`        | public | joueurs sans compte (pour les invitations)            |
+| `GET /api/v1/players/unlinked?sport&teamId`        | `ADMIN`, `MODERATOR` | joueurs sans compte (pour les invitations) |
 | `POST /api/v1/players`                             | auth   | crée un joueur (`firstname`, `lastname`, `teamIds`)   |
 | `DELETE /api/v1/players/{id}`                      | auth   | supprime un joueur                                    |
 | `GET /api/v1/teams?isKicker&isSquash`              | auth   | teams filtrées par flags (par défaut : kicker)        |
+
+`GET /api/v1/players/unlinked` est la seule exception à la règle des `GET` publics sous `/api/v1/players/**` (écart
+accepté, voir `specs/public-api-protection/1-brief.md`) : la route reste ouverte dans `SecurityConfig`, et c'est
+`@PreAuthorize` qui répond `401` sans jeton et `403` pour le rôle `USER`.
 
 ### Matchs et statistiques (`kicker_match_service`)
 
