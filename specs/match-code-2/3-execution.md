@@ -19,6 +19,9 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
 - **Tâche 4** : faite. Commit `fix(kicker): answer 409 when an access code already exists`. Vérification :
   `KickerMatchAccessCodeServiceDefaultTests` 10 tests verts ; `./mvnw -B test` → `BUILD SUCCESS`, 243 tests, 0 échec,
   0 ignoré.
+- **Tâche 5** : faite. Commit `fix(kicker): create access codes for the signed-in admin`. Vérification :
+  `KickerMatchAccessCodeControllerTests` 6 tests verts ; `./mvnw -B test` → `BUILD SUCCESS`, 249 tests, 0 échec,
+  0 ignoré.
 
 ## Décisions
 
