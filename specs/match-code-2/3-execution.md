@@ -11,6 +11,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   correctif, `KickerMatchServiceDefaultAccessCodeUsageTests` échoue sur 2 tests (`usage_count` à 0 au lieu de 1 et 2).
   Après retrait du `flush()` / `clear()` : 3 tests PostgreSQL verts. Vérification : `./mvnw -B test` (Docker démarré)
   → `BUILD SUCCESS`, 237 tests, 0 échec, 0 ignoré ; repli non nécessaire.
+- **Tâche 2** : faite. Commit `feat(user): find a user by identity user id`. Vérification :
+  `UserServiceDefaultTests` 2 tests verts ; `./mvnw -B test` → `BUILD SUCCESS`, 239 tests, 0 échec, 0 ignoré.
 
 ## Décisions
 
