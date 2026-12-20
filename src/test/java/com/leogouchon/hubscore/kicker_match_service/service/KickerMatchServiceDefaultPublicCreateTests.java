@@ -6,6 +6,7 @@ import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloSeasonalRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchRepository;
+import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchWinChanceRepository;
 import com.leogouchon.hubscore.kicker_match_service.service.impl.KickerMatchServiceDefault;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import com.leogouchon.hubscore.player_service.service.PlayerService;
@@ -32,7 +33,7 @@ class KickerMatchServiceDefaultPublicCreateTests {
                 mock(KickerEloRepository.class),
                 mock(KickerEloSeasonalRepository.class),
                 playerService,
-                mock(EloCalculatorService.class),
+                mock(KickerMatchWinChanceRepository.class),
                 accessCodeService,
                 eloRecalculationService
         );

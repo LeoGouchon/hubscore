@@ -7,6 +7,8 @@ import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -49,6 +51,12 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException e) {
         return ResponseEntity.badRequest()
                 .body(new ApiErrorResponseDTO("Invalid value for parameter '" + e.getName() + "'"));
+    }
+
+    // Access refusals are never translated here: rethrown, so that Spring Security answers 401 or 403 (ADR 0006).
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    public void rethrowSecurityException(RuntimeException e) {
+        throw e;
     }
 
     @ExceptionHandler(RuntimeException.class)

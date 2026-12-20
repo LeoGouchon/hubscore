@@ -1,21 +1,31 @@
 package com.leogouchon.hubscore.kicker_match_service.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.leogouchon.hubscore.common.config.SecurityConfig;
 import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchRequestDTO;
 import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchResponseDTO;
+import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchResponseDTO.EloBeforeMatchContext;
+import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchResponseDTO.KickerMatchMetrics;
 import com.leogouchon.hubscore.kicker_match_service.dto.PublicKickerMatchRequestDTO;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchService;
+import com.leogouchon.hubscore.user_service.repository.UserRepository;
+import com.leogouchon.hubscore.user_service.service.IdentityUserSynchronizer;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,16 +35,23 @@ import static com.leogouchon.hubscore.testutil.TestPlayers.alice;
 import static com.leogouchon.hubscore.testutil.TestPlayers.bob;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(KickerMatchController.class)
-@AutoConfigureMockMvc(addFilters = false)
+// Security filters active: without a token, a route must be public; jwt() gives the role of a signed-in user.
+@WebMvcTest(controllers = KickerMatchController.class, properties = "spring.config.location=classpath:/")
+@ActiveProfiles("test")
+@Import(SecurityConfig.class)
 class KickerMatchControllerTests {
     @Autowired
     private MockMvc mockMvc;
@@ -44,6 +61,37 @@ class KickerMatchControllerTests {
 
     @MockitoBean
     private KickerMatchService matchService;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @MockitoBean
+    private IdentityUserSynchronizer identityUserSynchronizer;
+
+    @Test
+    void should_list_matches_without_token() throws Exception {
+        KickerMatchResponseDTO match = matchWithWinChance(0.73);
+        when(matchService.getMatches(anyInt(), anyInt(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(match), PageRequest.of(0, 10), 1));
+
+        mockMvc.perform(get("/api/v1/kicker/matches"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(match.getId().toString()))
+                .andExpect(jsonPath("$.content[0].winChanceTeamA").value(0.73))
+                .andExpect(jsonPath("$.content[0].winChanceTeamB").value(0.27));
+    }
+
+    @Test
+    void should_return_match_without_token() throws Exception {
+        KickerMatchResponseDTO match = matchWithWinChance(0.73);
+        when(matchService.getMatchResponseDTO(match.getId())).thenReturn(Optional.of(match));
+
+        mockMvc.perform(get("/api/v1/kicker/matches/{id}", match.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(match.getId().toString()))
+                .andExpect(jsonPath("$.winChanceTeamA").value(0.73))
+                .andExpect(jsonPath("$.winChanceTeamB").value(0.27));
+    }
 
     @Test
     void should_create_public_match_with_access_code() throws Exception {
@@ -89,5 +137,48 @@ class KickerMatchControllerTests {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Invalid access code"));
+    }
+
+    @Test
+    void should_delete_match_when_user_is_admin() throws Exception {
+        UUID matchId = UUID.randomUUID();
+
+        mockMvc.perform(delete("/api/v1/kicker/matches/{id}", matchId)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isNoContent());
+
+        verify(matchService).deleteMatch(matchId);
+    }
+
+    @Test
+    void should_forbid_match_deletion_when_user_is_not_admin() throws Exception {
+        mockMvc.perform(delete("/api/v1/kicker/matches/{id}", UUID.randomUUID())
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_forbid_elo_recalculation_when_user_is_not_admin() throws Exception {
+        mockMvc.perform(post("/api/v1/kicker/matches/recalculate-elo")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_return_unauthorized_when_deleting_without_token() throws Exception {
+        mockMvc.perform(delete("/api/v1/kicker/matches/{id}", UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(matchService);
+    }
+
+    private static KickerMatchResponseDTO matchWithWinChance(double winChanceTeamA) {
+        KickerMatches match = singlesMatch(UUID.randomUUID(), alice(UUID.randomUUID()), bob(UUID.randomUUID()), 10, 6);
+        KickerMatchMetrics metrics = new KickerMatchMetrics(0, 0, null, null, winChanceTeamA, 1 - winChanceTeamA);
+        return new KickerMatchResponseDTO(match, metrics, EloBeforeMatchContext.empty());
     }
 }

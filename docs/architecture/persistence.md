@@ -23,6 +23,7 @@ Le schéma PostgreSQL, sa gestion par Flyway, et les différentes façons dont l
 | `kicker_elo`                  | `KickerElo`                | ELO global par (match, joueur) : avant, après, variation           |
 | `kicker_elo_seasonal`         | `KickerEloSeasonal`        | idem pour l'ELO de la saison (année, trimestre)                    |
 | `kicker_match_access_codes`   | `KickerMatchAccessCode`    | codes d'accès pour créer un match sans compte                      |
+| `kicker_match_win_chances`    | `KickerMatchWinChances`    | chance de victoire de l'équipe A par match (clé `match_id`, bornée entre 0,01 et 0,99), recalculée à chaque écriture de match et au démarrage |
 | `kicker_player_achievements`  | `KickerPlayerAchievements` | succès d'un joueur : code du succès, valeur actuelle, `@Version`   |
 | `kicker_player_achievement_levels` | (`@ElementCollection`) | niveaux obtenus d'un succès et leur date (`TIMESTAMP WITH TIME ZONE`) |
 | `mv_player_match_facts`       | (vue matérialisée)         | une ligne par joueur et par match : partenaire, adversaires, score |
@@ -49,8 +50,8 @@ Quatre mécanismes coexistent :
 
 1. **Requêtes dérivées** de Spring Data (`findByIdentityUserId`, `existsByCode`).
 2. **JPQL** avec `@Query` (`findLastElo`, `findAllByMatchIdIn`), et un verrou pessimiste sur la lecture d'un code
-   d'accès (`findLockedByCode`, `@Lock(PESSIMISTIC_WRITE)`) pour compter ses usages sans course. Le recalcul de l'ELO
-   et la suppression d'un match prennent, eux, un verrou de table jusqu'au commit (`lockForEloRecalculation`, SQL
+   d'accès (`findLockedByCode`, `@Lock(PESSIMISTIC_WRITE)`) pour compter ses usages sans course. Le recalcul de l'ELO,
+   la création et la suppression d'un match prennent, eux, un verrou de table jusqu'au commit (`lockForEloRecalculation`, SQL
    natif `LOCK TABLE kicker_matches IN SHARE ROW EXCLUSIVE MODE`) : les écritures concurrentes sur `kicker_matches`
    attendent, les lectures continuent.
 3. **SQL natif** (`nativeQuery = true`) pour les statistiques : classements, historique d'ELO, partenaires,

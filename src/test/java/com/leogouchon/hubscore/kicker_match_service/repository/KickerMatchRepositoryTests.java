@@ -1,13 +1,17 @@
 package com.leogouchon.hubscore.kicker_match_service.repository;
 
+import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.GlobalStatsResponseProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.LastKickerEloByDateProjection;
+import com.leogouchon.hubscore.kicker_match_service.repository.projection.WinChanceMatchProjection;
+import com.leogouchon.hubscore.testutil.TestKickerMatchRows;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase.Replace;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -15,7 +19,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,6 +29,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 // Ignore a local ./config/application.yml (dev profile, seed data) so the test runs as in CI.
 @DataJpaTest(properties = "spring.config.location=classpath:/")
@@ -50,6 +58,22 @@ class KickerMatchRepositoryTests {
         Integer facts = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM mv_player_match_facts", Integer.class);
 
         assertThat(facts).isZero();
+    }
+
+    @Test
+    void should_refuse_match_without_date() {
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        TestKickerMatchRows.insertPlayer(jdbcTemplate, a);
+        TestKickerMatchRows.insertPlayer(jdbcTemplate, b);
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO kicker_matches (id, final_score_team_a, final_score_team_b, created_at,
+                                            player_one_team_a_id, player_one_team_b_id)
+                VALUES (?, 10, 5, NULL, ?, ?)
+                """, UUID.randomUUID(), a, b))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("created_at");
     }
 
     @Test
@@ -121,6 +145,60 @@ class KickerMatchRepositoryTests {
         Map<UUID, LastKickerEloByDateProjection> lastWeek = lastWeekStats();
 
         assertThat(lastWeek.get(player).getRank()).isEqualTo(1);
+    }
+
+    // Inserted in reverse order, so that the query has to sort; ids chosen so that UUID and text orders agree.
+    @Test
+    void should_read_all_matches_for_win_chance_in_chronological_order() {
+        UUID a = insertPlayer("A", 1500);
+        UUID b = insertPlayer("B", 1500);
+        UUID c = insertPlayer("C", 1500);
+        UUID d = insertPlayer("D", 1500);
+        UUID doubles = UUID.fromString("00000000-0000-0000-0000-000000000004");
+        UUID singles = UUID.fromString("00000000-0000-0000-0000-000000000003");
+        UUID sameInstantFirst = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID sameInstantSecond = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        LocalDateTime playedAt = LocalDateTime.of(2026, 4, 1, 12, 0);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, sameInstantSecond, playedAt.plusDays(2), b, null, c, null, 10, 9);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, sameInstantFirst, playedAt.plusDays(2), d, null, a, null, 10, 0);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, singles, playedAt.plusDays(1), c, null, a, null, 6, 10);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, doubles, playedAt, a, b, c, d, 10, -3);
+
+        List<WinChanceMatchProjection> matches = repository.findAllForWinChance();
+
+        assertThat(matches)
+                .extracting(WinChanceMatchProjection::getMatchId, WinChanceMatchProjection::getPlayedAt,
+                        WinChanceMatchProjection::getScoreA, WinChanceMatchProjection::getScoreB,
+                        WinChanceMatchProjection::getPlayer1AId, WinChanceMatchProjection::getPlayer2AId,
+                        WinChanceMatchProjection::getPlayer1BId, WinChanceMatchProjection::getPlayer2BId)
+                .containsExactly(
+                        tuple(doubles, instant(playedAt), 10, -3, a, b, c, d),
+                        tuple(singles, instant(playedAt.plusDays(1)), 6, 10, c, null, a, null),
+                        tuple(sameInstantFirst, instant(playedAt.plusDays(2)), 10, 0, d, null, a, null),
+                        tuple(sameInstantSecond, instant(playedAt.plusDays(2)), 10, 9, b, null, c, null)
+                );
+    }
+
+    // Inserted in reverse order: the same-instant matches must come out by id, whatever the insertion order.
+    @Test
+    void should_read_matches_for_elo_recalculation_by_date_then_id() {
+        UUID a = insertPlayer("A", 1500);
+        UUID b = insertPlayer("B", 1500);
+        UUID earlier = UUID.fromString("00000000-0000-0000-0000-000000000003");
+        UUID sameInstantFirst = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID sameInstantSecond = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        LocalDateTime playedAt = LocalDateTime.of(2026, 4, 1, 12, 0);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, sameInstantSecond, playedAt.plusDays(1), a, null, b, null, 10, 9);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, sameInstantFirst, playedAt.plusDays(1), b, null, a, null, 10, 0);
+        TestKickerMatchRows.insertMatch(jdbcTemplate, earlier, playedAt, a, null, b, null, 10, 5);
+
+        assertThat(repository.getAllByOrderByCreatedAtAsc())
+                .extracting(KickerMatches::getId)
+                .containsExactly(earlier, sameInstantFirst, sameInstantSecond);
+    }
+
+    private static Instant instant(LocalDateTime dateTime) {
+        return dateTime.atZone(ZoneId.systemDefault()).toInstant();
     }
 
     private Map<UUID, LastKickerEloByDateProjection> lastWeekStats() {

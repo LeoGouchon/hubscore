@@ -36,7 +36,8 @@ Une entité garde ses règles : on ne la met pas dans un état invalide de l'ext
   (`KickerMatches` vérifie 1 contre 1 ou 2 contre 2, des joueurs distincts et un score de 10).
 - Nom au pluriel comme la table ([project-structure.md](project-structure.md)), `@Table(name = ...)` explicite,
   `@Column(name = ...)` quand le nom Java diffère.
-- Identifiant `UUID` généré (`@GeneratedValue`), `updatable = false`.
+- Identifiant `UUID` généré (`@GeneratedValue`), `updatable = false`. Exception : une table dérivée à une ligne par
+  match a pour clé `match_id` (aussi clé étrangère), sans identifiant généré (`kicker_match_win_chances`).
 - Enums stockés en texte (`@Enumerated(EnumType.STRING)`), jamais en ordinal, avec un `CHECK` en base.
 - Instants : champ `Instant` sur une colonne `TIMESTAMP WITH TIME ZONE` (valeur absolue, quel que soit le fuseau du
   serveur) ; jour sans heure : `LocalDate` sur `DATE`. Valeur par défaut posée par le code (`Clock`) ou par la base,
@@ -91,10 +92,10 @@ dans `getGlobalStats`, `getSeasonStats` et `getDuoStats`.
 
 ## Données dérivées
 
-L'ELO (`kicker_elo`, `kicker_elo_seasonal`, `player_kicker_informations`), les succès
-(`kicker_player_achievements`) et la vue `mv_player_match_facts` dérivent des matchs. Toute écriture sur
-`kicker_matches` passe par **une façade unique**, `KickerEloRecalculationService`, qui met à jour l'ELO global, l'ELO
-saisonnier, les succès, puis rafraîchit la vue après le commit. Un appelant n'enchaîne pas lui-même les implémentations,
+L'ELO (`kicker_elo`, `kicker_elo_seasonal`, `player_kicker_informations`), la chance de victoire
+(`kicker_match_win_chances`), les succès (`kicker_player_achievements`) et la vue `mv_player_match_facts` dérivent des
+matchs. Toute écriture sur `kicker_matches` passe par **une façade unique**, `KickerEloRecalculationService`, qui met à
+jour l'ELO global, l'ELO saisonnier, la chance de victoire, les succès, puis rafraîchit la vue après le commit. Un appelant n'enchaîne pas lui-même les implémentations,
 l'évaluation des succès ni le rafraîchissement ([project-structure.md](project-structure.md#plusieurs-implémentations)).
 Une nouvelle donnée dérivée s'ajoute dans la façade, pas chez ses appelants.
 

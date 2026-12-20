@@ -8,6 +8,7 @@ import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.DuoStatsProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.GlobalStatsResponseProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.LastKickerEloByDateProjection;
+import com.leogouchon.hubscore.kicker_match_service.repository.projection.WinChanceMatchProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -149,11 +150,31 @@ public interface KickerMatchRepository extends JpaRepository<KickerMatches, UUID
             """, nativeQuery = true)
     List<Boolean> getLastFiveResultsByPlayerId(@Param("playerId") UUID playerId);
 
+    // id breaks ties between matches recorded at the same instant: two recalculations give the same ELO.
     @Query(value = """
             SELECT * FROM kicker_matches
-            ORDER BY created_at;
+            ORDER BY created_at, id;
             """, nativeQuery = true)
     List<KickerMatches> getAllByOrderByCreatedAtAsc();
+
+    // player2A and player2B are null in a singles match: LEFT JOIN keeps those matches; id makes the order stable.
+    @Query("""
+            SELECT m.id AS matchId,
+                   m.createdAt AS playedAt,
+                   m.scoreA AS scoreA,
+                   m.scoreB AS scoreB,
+                   p1a.id AS player1AId,
+                   p2a.id AS player2AId,
+                   p1b.id AS player1BId,
+                   p2b.id AS player2BId
+            FROM KickerMatches m
+            JOIN m.player1A p1a
+            LEFT JOIN m.player2A p2a
+            JOIN m.player1B p1b
+            LEFT JOIN m.player2B p2b
+            ORDER BY m.createdAt, m.id
+            """)
+    List<WinChanceMatchProjection> findAllForWinChance();
 
     // Blocks match writes of other transactions, and another recalculation, until the commit; reads go on.
     @Modifying

@@ -50,8 +50,8 @@ Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.m
 | `GET /api/v1/kicker/matches/{id}`                    | public  | un match                                              |
 | `POST /api/v1/kicker/matches`                        | auth    | crée un match                                         |
 | `POST /api/v1/kicker/matches/public`                 | public  | crée un match avec un code d'accès (`{ code, match }`) |
-| `DELETE /api/v1/kicker/matches/{id}`                 | `ADMIN` | supprime un match et recalcule tout l'ELO            |
-| `POST /api/v1/kicker/matches/recalculate-elo`        | `ADMIN` | recalcule tout l'ELO                                  |
+| `DELETE /api/v1/kicker/matches/{id}`                 | `ADMIN` | supprime un match, recalcule tout l'ELO et les chances de victoire |
+| `POST /api/v1/kicker/matches/recalculate-elo`        | `ADMIN` | recalcule tout l'ELO et les chances de victoire       |
 | `GET /api/v1/kicker/stats/...`                       | public  | statistiques (voir [elo-and-stats.md](elo-and-stats.md)) |
 | `GET /api/v1/kicker/players/{playerId}/achievements` | public  | succès d'un joueur, tout le catalogue, part des joueurs par niveau (voir [achievements.md](achievements.md#lecture)) |
 | `POST /api/v1/admin/kicker-match-codes`              | `ADMIN` | crée un code d'accès                                  |
@@ -65,7 +65,8 @@ Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.m
 - `filter.operator` (`AND`, `OR`) et `filter.groups[i].operator` (`AND`, `OR`, `WITH`, `AGAINST`) avec
   `filter.groups[i].playerIds[j]` : filtre avancé ; `WITH` et `AGAINST` prennent exactement deux joueurs distincts ;
 - `date` : un jour (timestamp en millisecondes), interprété dans le fuseau `Europe/Paris` ;
-- `dateOrder` : `ascend` (défaut) ou `descend`.
+- `dateOrder` : `ascend` (défaut) ou `descend`, sur la date puis l'`id` (pages stables même pour des matchs du même
+  instant).
 
 **Match en réponse** (`KickerMatchResponseDTO`) : joueurs (avec ELO global et saisonnier avant match s'ils sont
 visibles), scores, `eloWinTeamA` / `eloWinTeamB` (variation signée de chaque équipe), `winChanceTeamA` /

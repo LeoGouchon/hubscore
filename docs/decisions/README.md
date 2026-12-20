@@ -41,6 +41,7 @@ documente aussi, mais y ajoute des règles nouvelles (entités riches, façade E
 | [0006](0006-format-des-erreurs.md)         | Erreurs au format `ApiErrorResponseDTO` (pas ProblemDetail), statuts justes, refus de droits laissés à Spring  | Proposé |
 | [0007](0007-tests-postgresql-testcontainers.md) | Tests PostgreSQL par Testcontainers (requêtes natives, migrations, vue), ignorés sans Docker      | Proposé |
 | [0008](0008-succes.md)                     | Succès : règles dans le code, obtentions en base avec leur date, réévaluées quand l'historique change          | Proposé |
+| [0009](0009-chance-de-victoire-ecart-de-buts.md) | Chance de victoire par l'écart de buts, distincte de l'ELO, calculée à l'écriture et stockée | Accepté |
 
 _À lire si_ :
 
@@ -53,3 +54,5 @@ _À lire si_ :
 - **0007** : tu écris un test de requête native ou de migration, ou tu touches à l'infrastructure de test.
 - **0008** : tu ajoutes ou modifies un succès, ou tu touches à une écriture de match (création, suppression,
   recalcul).
+- **0009** : tu touches à la chance de victoire ou à ses paramètres, ou tu envisages de la déduire à nouveau de
+  l'ELO.

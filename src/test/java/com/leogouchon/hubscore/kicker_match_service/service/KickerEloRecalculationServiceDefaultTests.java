@@ -47,6 +47,7 @@ class KickerEloRecalculationServiceDefaultTests {
     private KickerEloService seasonalEloService;
     private PlayerMatchFactsViewService playerMatchFactsViewService;
     private KickerAchievementEvaluationService achievementEvaluationService;
+    private KickerWinChanceService winChanceService;
     private KickerEloRecalculationServiceDefault service;
 
     @BeforeEach
@@ -56,11 +57,13 @@ class KickerEloRecalculationServiceDefaultTests {
         seasonalEloService = mock(KickerEloService.class);
         playerMatchFactsViewService = mock(PlayerMatchFactsViewService.class);
         achievementEvaluationService = mock(KickerAchievementEvaluationService.class);
+        winChanceService = mock(KickerWinChanceService.class);
         service = new KickerEloRecalculationServiceDefault(
                 matchRepository,
                 List.of(globalEloService, seasonalEloService),
                 playerMatchFactsViewService,
-                achievementEvaluationService
+                achievementEvaluationService,
+                winChanceService
         );
     }
 
@@ -80,12 +83,13 @@ class KickerEloRecalculationServiceDefaultTests {
 
         service.recalculateElo();
 
-        InOrder inOrder = inOrder(matchRepository, globalEloService, seasonalEloService, achievementEvaluationService,
-                playerMatchFactsViewService);
+        InOrder inOrder = inOrder(matchRepository, globalEloService, seasonalEloService, winChanceService,
+                achievementEvaluationService, playerMatchFactsViewService);
         inOrder.verify(matchRepository).lockForEloRecalculation();
         inOrder.verify(matchRepository).getAllByOrderByCreatedAtAsc();
         inOrder.verify(globalEloService).recalculateAll(matches);
         inOrder.verify(seasonalEloService).recalculateAll(matches);
+        inOrder.verify(winChanceService).recalculateAll();
         inOrder.verify(achievementEvaluationService).evaluateAllPlayers();
         inOrder.verify(playerMatchFactsViewService).refreshAfterCommit();
         verify(matchRepository, times(1)).getAllByOrderByCreatedAtAsc();
@@ -107,15 +111,40 @@ class KickerEloRecalculationServiceDefaultTests {
 
         service.handleMatchCreated(doubles);
 
-        InOrder inOrder = inOrder(globalEloService, seasonalEloService, playerMatchFactsViewService);
+        InOrder inOrder = inOrder(globalEloService, seasonalEloService, winChanceService, playerMatchFactsViewService);
         inOrder.verify(globalEloService).calculateElo(doubles);
         inOrder.verify(seasonalEloService).calculateElo(doubles);
+        inOrder.verify(winChanceService).calculateWinChance(doubles);
         inOrder.verify(playerMatchFactsViewService).refreshAfterCommit();
         verifyNoInteractions(achievementEvaluationService);
 
         TransactionSynchronizationUtils.triggerAfterCommit();
 
         verify(achievementEvaluationService).evaluatePlayers(Set.of(a.getId(), b.getId(), c.getId(), d.getId()));
+    }
+
+    @Test
+    void should_lock_then_recalculate_only_win_chances() {
+        service.recalculateWinChances();
+
+        InOrder inOrder = inOrder(matchRepository, winChanceService);
+        inOrder.verify(matchRepository).lockForEloRecalculation();
+        inOrder.verify(winChanceService).recalculateAll();
+        verify(matchRepository, never()).getAllByOrderByCreatedAtAsc();
+        verifyNoInteractions(globalEloService, seasonalEloService, achievementEvaluationService,
+                playerMatchFactsViewService);
+    }
+
+    @Test
+    void should_propagate_failure_when_win_chance_calculation_fails_at_creation() {
+        startTransaction();
+        doThrow(new IllegalStateException("win chance failed")).when(winChanceService).calculateWinChance(doubles);
+
+        assertThatThrownBy(() -> service.handleMatchCreated(doubles))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("win chance failed");
+        assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+        verify(playerMatchFactsViewService, never()).refreshAfterCommit();
     }
 
     @Test

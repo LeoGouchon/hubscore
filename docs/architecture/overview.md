@@ -79,13 +79,12 @@ Exemple : `POST /api/v1/kicker/matches`.
 | `ResponseStatusException`                                                     | le statut porté        |
 | `PlayerNotFoundException`                                                     | 404                    |
 | `EntityNotFoundException`                                                     | 404                    |
+| `AccessDeniedException`, `AuthenticationException` (refus de `@PreAuthorize`) | relancées : Spring Security répond `403` ou `401` |
 | toute autre `RuntimeException`                                                | 400 avec son message   |
 
 Ce dernier cas attrape aussi ce qui ne devrait pas l'être (voir [../tech-debt.md](../tech-debt.md)) :
 
 - les erreurs inattendues (NPE, erreur SQL), qui sortent en `400` avec leur message ;
-- le refus d'un `@PreAuthorize` (`AuthorizationDeniedException`, une `RuntimeException`), qui sort en `400` au lieu de
-  `403` ;
 - la validation des paramètres (`ConstraintViolationException`, due à `@Validated` sur les controllers).
 
 Les refus émis par les filtres de Spring Security (jeton absent ou invalide : `401`) passent par
