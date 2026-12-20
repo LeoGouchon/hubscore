@@ -100,6 +100,17 @@ class KickerMatchAccessCodeServiceDefaultTests {
     }
 
     @Test
+    void should_accept_existing_active_code_when_shorter_than_6_characters() {
+        // codes created before the 6-character minimum stay valid
+        KickerMatchAccessCode accessCode = new KickerMatchAccessCode("AB12", admin, null);
+        when(repository.findLockedByCode("AB12")).thenReturn(Optional.of(accessCode));
+
+        KickerMatchAccessCode result = service.getActiveCodeForUse("ab12");
+
+        assertThat(result).isSameAs(accessCode);
+    }
+
+    @Test
     void should_throw_when_code_does_not_exist() {
         when(repository.findLockedByCode("UNKNOWN")).thenReturn(Optional.empty());
 

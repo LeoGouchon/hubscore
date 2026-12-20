@@ -8,6 +8,7 @@ import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchResponseDTO.E
 import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchResponseDTO.KickerMatchMetrics;
 import com.leogouchon.hubscore.kicker_match_service.dto.PublicKickerMatchRequestDTO;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
+import com.leogouchon.hubscore.kicker_match_service.exception.InactiveKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchService;
 import com.leogouchon.hubscore.user_service.entity.Users;
@@ -15,9 +16,12 @@ import com.leogouchon.hubscore.user_service.repository.UserRepository;
 import com.leogouchon.hubscore.user_service.service.IdentityUserSynchronizer;
 import com.leogouchon.hubscore.user_service.service.UserService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -57,6 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = KickerMatchController.class, properties = "spring.config.location=classpath:/")
 @ActiveProfiles("test")
 @Import(SecurityConfig.class)
+@ExtendWith(OutputCaptureExtension.class)
 class KickerMatchControllerTests {
     @Autowired
     private MockMvc mockMvc;
@@ -145,6 +150,50 @@ class KickerMatchControllerTests {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Invalid access code"));
+    }
+
+    @Test
+    void should_return_same_401_when_access_code_is_inactive() throws Exception {
+        PublicKickerMatchRequestDTO request = publicSinglesRequest("revoked-code", UUID.randomUUID(), UUID.randomUUID(), 10, 6);
+        when(matchService.createMatchWithCode(eq("revoked-code"), any()))
+                .thenThrow(new InactiveKickerMatchAccessCodeException("Access code is not active"));
+
+        mockMvc.perform(post("/api/v1/kicker/matches/public")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid access code"));
+    }
+
+    @Test
+    void should_log_client_ip_without_code_when_access_code_is_rejected(CapturedOutput output) throws Exception {
+        PublicKickerMatchRequestDTO request = publicSinglesRequest("SECRET42", UUID.randomUUID(), UUID.randomUUID(), 10, 6);
+        when(matchService.createMatchWithCode(eq("SECRET42"), any()))
+                .thenThrow(new InactiveKickerMatchAccessCodeException("Access code is not active"));
+
+        mockMvc.perform(post("/api/v1/kicker/matches/public")
+                        .with(req -> {
+                            req.setRemoteAddr("203.0.113.7");
+                            return req;
+                        })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized());
+
+        assertThat(output).contains("203.0.113.7").contains("reason=inactive").doesNotContain("SECRET42");
+    }
+
+    @Test
+    void should_return_400_when_public_code_exceeds_64_characters() throws Exception {
+        PublicKickerMatchRequestDTO request = publicSinglesRequest("A".repeat(65), UUID.randomUUID(), UUID.randomUUID(), 10, 6);
+
+        mockMvc.perform(post("/api/v1/kicker/matches/public")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.code").exists());
+
+        verifyNoInteractions(matchService);
     }
 
     @Test

@@ -11,6 +11,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   `./mvnw -B test` ok (254 tests, 0 échec). `UserServiceDefaultTests` existait : complété au lieu d'être créé.
 - **Tâche 2** : faite. Commit `fix(errors): return a generic 500 for unexpected errors`. Vérification :
   `./mvnw -B test` ok (260 tests, 0 échec). Aucun test existant n'a changé de statut ni de message.
+- **Tâche 3** : faite. Commit `feat(kicker): harden access code checks`. Vérification : `./mvnw -B test` ok
+  (266 tests, 0 échec). Aucun autre log n'écrit le code saisi.
 
 ## Décisions
 
@@ -28,6 +30,11 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 2** : à surveiller en vérification : `IllegalArgumentException` renvoie son message tel quel (prévu par le
   plan) ; une exception de bibliothèque ou `EloCalculatorDefault` (« Missing elo for player <id> ») ferait sortir son
   texte en `400`.
+- **Tâche 3** : pas de `should_return_403_when_user_creates_code` ; `should_forbid_code_creation_when_user_is_not_admin`
+  (#63) couvre déjà `ROLE_USER` → `403` sans appel au service ; coût si faux : seulement le nom de test du plan.
+- **Tâche 3** : les bornes posées par #63 (`code` ≥ 4, `length` ≥ 4) passent à 6, comme le veut le brief ; le motif
+  alphanumérique et la longueur par défaut (8) ne changent pas. Le cas « code inconnu » est couvert par le test
+  existant `should_return_unauthorized_when_public_access_code_is_invalid`.
 
 ## Raccourcis
 

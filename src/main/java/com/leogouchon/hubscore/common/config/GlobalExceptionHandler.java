@@ -7,6 +7,7 @@ import com.leogouchon.hubscore.kicker_match_service.exception.KickerMatchAccessC
 import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.user_service.exception.UserNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.MessageSourceResolvable;
@@ -92,8 +93,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             InvalidKickerMatchAccessCodeException.class,
             InactiveKickerMatchAccessCodeException.class
     })
-    public ResponseEntity<ApiErrorResponseDTO> handleKickerMatchAccessCodeException(RuntimeException e) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiErrorResponseDTO(e.getMessage()));
+    public ResponseEntity<ApiErrorResponseDTO> handleKickerMatchAccessCodeException(
+            RuntimeException e, HttpServletRequest request) {
+        // one message for both causes, so a caller cannot tell an unknown code from an inactive one; never log the code
+        String reason = e instanceof InactiveKickerMatchAccessCodeException ? "inactive" : "unknown";
+        log.warn("Rejected access code (reason={}) from {}", reason, request.getRemoteAddr());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiErrorResponseDTO("Invalid access code"));
     }
 
     @ExceptionHandler(KickerMatchAccessCodeAlreadyExistsException.class)
