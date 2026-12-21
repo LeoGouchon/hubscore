@@ -427,3 +427,59 @@ Chemins Java relatifs à `src/main/java/com/leogouchon/hubscore/` (tests : même
   depuis Internet (Q33) ; action : même `404` que hubscore, après bascule de leurs appels sur le réseau Docker. Une
   ligne : HSTS et limites absents des blocs squash et auth (Q25).
 - [ ] **Étape 2** : commit `docs: add tech debt for internal routes exposed by nginx`.
+
+## Tâches de correction (revue de code avant validation du journal)
+
+Ajoutées après le `/code-review` du 2026-12-21, à la demande de l'utilisateur (points 1, 2 et 5 de la revue). Les
+points 1 et 2 sont des régressions de la tâche 2 : le handler `RuntimeException` → `400` qui les masquait a disparu.
+
+### Tâche 11 : scores obligatoires à la création d'un match
+
+**Fichiers** :
+
+- Modifier : `KickerMatchRequestDTO.java`
+- Tester : `KickerMatchControllerTests`
+
+- [ ] **Étape 1** : test MockMvc `should_return_400_when_score_is_missing` (`POST /kicker/matches/public` et
+  `POST /kicker/matches` sans `scoreA`) → `400`, `$.errors.scoreA` présent, service jamais appelé. Il échoue (`500`).
+- [ ] **Étape 2** : `@NotNull` sur `scoreA` et `scoreB`. Pas de borne de valeur : la règle « un score vaut 10 » n'est
+  pas vérifiée aujourd'hui, l'ajouter changerait le contrat avec kicker-app (hors périmètre).
+- [ ] **Étape 3** : `./mvnw -B test` → `BUILD SUCCESS` ; commit `fix(kicker): require both scores to create a match`.
+
+### Tâche 12 : index de filtre hors limite → `400`
+
+**Fichiers** :
+
+- Modifier : `GlobalExceptionHandler.java`
+- Tester : `KickerMatchControllerTests`
+
+- [ ] **Étape 1** : test MockMvc `should_return_400_when_filter_index_is_out_of_bounds`
+  (`GET /kicker/matches?filter.groups[100000].playerIds[0]=<uuid>`) → `400`, message sans la valeur saisie. Il échoue
+  (`500`).
+- [ ] **Étape 2** : handler `InvalidPropertyException` → `400` `"Invalid value for parameter '<propertyName>'"`
+  (même message que `handleTypeMismatch`), sans trace d'erreur.
+- [ ] **Étape 3** : `./mvnw -B test` → `BUILD SUCCESS` ; commit `fix(errors): return 400 for out of bounds request
+  parameters`.
+
+### Tâche 13 : provisioning, secret vérifié avant le corps
+
+**Fichiers** :
+
+- Modifier : `IdentityProvisioningController.java`, `IdentityProvisioningServiceDefault.java`,
+  `GlobalExceptionHandler.java`
+- Tester : `IdentityProvisioningControllerTests`, `IdentityProvisioningServiceDefaultTests`
+
+**Interfaces** : `IdentityProvisioningService.provision(String, IdentityUserProvisionRequestDTO)` inchangée ;
+`ConstraintViolationException` → `400` `"Validation failed"` avec `errors` (champ → premier message).
+
+- [ ] **Étape 1** : le controller retire `@Valid` du corps et rend l'en-tête du secret facultatif
+  (`required = false`) : sans secret, le service répond `401` au lieu du `400` de Spring.
+- [ ] **Étape 2** : le service vérifie le secret, puis valide le corps avec le `jakarta.validation.Validator` injecté
+  et lève `ConstraintViolationException` s'il y a des violations.
+- [ ] **Étape 3** : `GlobalExceptionHandler` traduit `ConstraintViolationException` au format des autres erreurs de
+  validation.
+- [ ] **Étape 4** : tests. Service : corps invalide + mauvais secret → `InvalidProvisioningSecretException`, aucune
+  écriture ; corps invalide + bon secret → `ConstraintViolationException`, aucune écriture. Controller : sans en-tête →
+  `401` ; `{}` sans secret → `401` sans `errors` ; violation levée par le service → `400` avec `$.errors.email`.
+- [ ] **Étape 5** : `./mvnw -B test` → `BUILD SUCCESS` ; commit `fix(users): check the provisioning secret before the
+  request body`.

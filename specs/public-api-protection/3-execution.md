@@ -32,6 +32,13 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   passerelle de son propre réseau ; un `X-Forwarded-For: 6.6.6.6` forgé est ignoré ; le code n'est pas dans le log.
 - **Tâche 10** : faite. Commit `docs: add tech debt for internal routes exposed by nginx` (`vps-infra`). Vérification :
   relecture (noms des blocs `api.squash` et `api.auth` conformes à `api.conf`).
+- **Tâche 11** : faite. Commit `fix(kicker): require both scores to create a match`. Vérification : le test
+  public échouait avant le correctif (`500`) ; `./mvnw -B test` ok (256 tests, 0 échec, 10 ignorés : Docker arrêté,
+  classes Testcontainers non lancées).
+- **Tâche 12** : faite. Commit `fix(errors): return 400 for out of bounds request parameters`. Vérification : le
+  test échouait avant le correctif (`InvalidPropertyException` → `500`) ; `./mvnw -B test` ok (256 tests, 0 échec).
+- **Tâche 13** : faite. Commit `fix(users): check the provisioning secret before the request body`. Vérification :
+  `./mvnw -B test` ok (257 tests, 0 échec, 10 ignorés, Docker arrêté).
 
 ## Décisions
 
@@ -101,6 +108,21 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 - **Tâche 10** : écrite dans la conversation, sans sous-agent (un fichier de deux lignes) ; écart au mode d'exécution
   du plan sans effet sur le résultat.
 
+- **Tâches 11 à 13** : ajoutées au plan après un `/code-review` lancé par l'utilisateur avant la validation du
+  journal (points 1, 2 et 5 de la revue). Les points 3 (verrou de table et recalcul complet sous ce verrou, code déjà
+  sur `dev`) et 4 (`PUT`/`DELETE /users/{id}` et `POST`/`DELETE /players` ouverts à tout utilisateur connecté, bug
+  existant) sont hors périmètre : à reporter dans `docs/tech-debt.md` en vérification.
+- **Tâche 11** : `@NotNull` seul sur les scores, sans borne de valeur : la règle « un score vaut 10 » n'est pas
+  vérifiée aujourd'hui et l'ajouter changerait le contrat avec kicker-app ; coût si faux : un score absurde reste
+  accepté.
+- **Tâche 12** : le handler `InvalidPropertyException` est global (pas un `@InitBinder` sur un controller) : toute
+  liste liée par `@ModelAttribute` est couverte ; coût si faux : une `InvalidPropertyException` d'origine interne
+  donnerait `400` au lieu de `500`.
+- **Tâche 13** : l'en-tête du secret devient facultatif pour Spring : son absence donne `401` (service) au lieu de
+  `400` ; l'identity server envoie toujours l'en-tête, rien ne change pour lui. Le `Validator` injecté est celui de
+  Spring Boot (`ValidationAutoConfiguration`) ; non prouvé sur un contexte complet ici (Docker arrêté), à voir en
+  vérification.
+
 ## Raccourcis
 
 Chaque commentaire `shortcut:` laissé dans le code :
@@ -114,7 +136,9 @@ nommés), un code d'accès durci (message unique, trace avec l'IP sans le code, 
 d'entrée, `/players/unlinked` réservé, un provisioning durci (service, temps constant, secret ≥ 32 au démarrage), un
 CORS unique avec cache des pré-requêtes, HSTS laissé à nginx et la vraie IP du client. Côté `vps-infra` (3 commits),
 les limites nginx du bloc `api.hubscore`, les refus JSON, le `404` interne, HSTS, un banc local avec `check.sh`
-(12 `PASS`) et la dette. Suite : 296 tests, 0 échec (250 au départ).
+(12 `PASS`) et la dette. Suite : 296 tests, 0 échec (250 au départ). Après la revue de code (tâches 11 à 13) : scores
+obligatoires, index de filtre hors limite en `400`, secret du provisioning vérifié avant le corps ; 3 commits de plus,
+suite verte sans Docker (257 lancés, 10 ignorés) : à relancer Docker démarré en vérification.
 
 **À regarder en priorité en vérification** :
 
@@ -126,5 +150,7 @@ les limites nginx du bloc `api.hubscore`, les refus JSON, le `404` interne, HSTS
 4. Les étapes de déploiement à porter dans la description de la PR (secret ≥ 32 sur le VPS avant l'API, URL de
    provisioning de l'identity server, puis nginx) et les points de la checklist utilisateur (jetons des rôles,
    kicker-app à travers le banc, production).
-5. Les deux PR : hubscore (`feat/public-api-protection` → `dev`) et `vps-infra` (`feat/hubscore-api-protection` →
+5. Les points 3 et 4 de la revue de code (verrou de table, routes d'écriture `users` et `players` sans contrôle de
+   rôle) à porter dans `docs/tech-debt.md`, et une feature `fix/` dédiée à proposer pour le point 4.
+6. Les deux PR : hubscore (`feat/public-api-protection` → `dev`) et `vps-infra` (`feat/hubscore-api-protection` →
    `main`).
