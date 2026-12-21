@@ -21,8 +21,10 @@ public class KickerMatchRequestDTO {
     private UUID player1BId;
     @Schema(description = "ID of second player of team B (can be null)")
     private UUID player2BId;
+    @NotNull
     @Schema(description = "Final score for player A if pointHistory is not specified", example = "11")
     private Integer scoreA;
+    @NotNull
     @Schema(description = "Final score for player B if pointHistory is not specified", example = "7")
     private Integer scoreB;
 

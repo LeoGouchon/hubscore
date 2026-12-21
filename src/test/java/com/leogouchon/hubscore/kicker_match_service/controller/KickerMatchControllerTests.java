@@ -200,6 +200,38 @@ class KickerMatchControllerTests {
     }
 
     @Test
+    void should_return_400_when_public_match_score_is_missing() throws Exception {
+        PublicKickerMatchRequestDTO request = publicSinglesRequest("SECRET42", UUID.randomUUID(), UUID.randomUUID(), 10, 6);
+        request.getMatch().setScoreA(null);
+
+        mockMvc.perform(post("/api/v1/kicker/matches/public")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors['match.scoreA']").exists());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
+    void should_return_400_when_match_score_is_missing() throws Exception {
+        KickerMatchRequestDTO request = singlesRequest(UUID.randomUUID(), UUID.randomUUID(), 10, 6);
+        request.setScoreB(null);
+
+        mockMvc.perform(post("/api/v1/kicker/matches")
+                        .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.scoreB").exists());
+
+        verifyNoInteractions(matchService);
+    }
+
+    @Test
     void should_pass_creator_when_signed_in_user_creates_match() throws Exception {
         UUID identityUserId = UUID.randomUUID();
         Users user = new Users("user@mail.com");
