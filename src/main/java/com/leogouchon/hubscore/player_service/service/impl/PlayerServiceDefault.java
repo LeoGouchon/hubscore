@@ -58,7 +58,7 @@ public class PlayerServiceDefault implements PlayerService {
         }
 
         if (isValidUuid(teamId)) {
-            spec = spec.and(PlayerSpecifications.byTeam(UUID.fromString(teamId)));
+            spec = spec.and(PlayerSpecifications.byTeam(parseTeamId(teamId)));
         }
 
         Pageable pageable = PageRequest.of(page, size);
@@ -105,7 +105,7 @@ public class PlayerServiceDefault implements PlayerService {
         }
 
         if (isValidUuid(teamId)) {
-            spec = spec.and(PlayerSpecifications.byTeam(UUID.fromString(teamId)));
+            spec = spec.and(PlayerSpecifications.byTeam(parseTeamId(teamId)));
         }
 
         spec = spec.and(PlayerSpecifications.withoutUser());
@@ -147,6 +147,15 @@ public class PlayerServiceDefault implements PlayerService {
                 })
                 .toList();
         playerKickerInformationsRepository.saveAll(createdInformations);
+    }
+
+    // Never echo the rejected value (UUID.fromString puts it in its message).
+    private static UUID parseTeamId(String teamId) {
+        try {
+            return UUID.fromString(teamId);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid value for parameter 'teamId'");
+        }
     }
 
     private boolean isValidUuid(String id) {

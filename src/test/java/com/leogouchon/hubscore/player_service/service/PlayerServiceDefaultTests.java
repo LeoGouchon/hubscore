@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PlayerServiceDefaultTests {
@@ -129,6 +130,17 @@ class PlayerServiceDefaultTests {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Firstname and lastname must not be null");
         verify(playerRepository, never()).save(any());
+    }
+
+    @Test
+    void should_throw_without_rejected_value_when_team_id_is_not_a_uuid() {
+        assertThatThrownBy(() -> service.getPlayers(0, 10, null, "abc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid value for parameter 'teamId'");
+        assertThatThrownBy(() -> service.getUnassociatedPlayers(null, "abc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid value for parameter 'teamId'");
+        verifyNoInteractions(playerRepository);
     }
 
     @SuppressWarnings("unchecked")
