@@ -364,6 +364,18 @@ class KickerMatchControllerTests {
                 .andExpect(status().isOk());
     }
 
+    // an index past the binder's auto-grow limit fails during binding, before @Size can reject the list
+    @Test
+    void should_return_400_when_filter_index_is_out_of_bounds() throws Exception {
+        mockMvc.perform(get("/api/v1/kicker/matches")
+                        .param("operator", "OR")
+                        .param("groups[100000].playerIds[0]", UUID.randomUUID().toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid value for parameter 'groups[100000]'"));
+
+        verifyNoInteractions(matchService);
+    }
+
     // the filter binds unprefixed names (operator, groups[i]...); the "filter." prefix is ignored, see docs/tech-debt.md
     @Test
     void should_return_400_when_filter_groups_exceed_10() throws Exception {

@@ -10,6 +10,7 @@ import com.leogouchon.hubscore.user_service.exception.UserNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.InvalidPropertyException;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -130,6 +131,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 ? "Resource not found"
                 : e.getMessage();
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponseDTO(message));
+    }
+
+    // A request parameter that cannot be bound, such as a list index past the binder's auto-grow limit
+    // (groups[100000]): a client error, not a server one. Never echo the rejected value.
+    @ExceptionHandler(InvalidPropertyException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleInvalidPropertyException(InvalidPropertyException e) {
+        return ResponseEntity.badRequest()
+                .body(new ApiErrorResponseDTO("Invalid value for parameter '" + e.getPropertyName() + "'"));
     }
 
     // Raised by entity and service invariants, with a message written for the client.
