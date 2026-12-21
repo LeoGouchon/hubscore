@@ -44,16 +44,12 @@ public class IdentityProvisioningServiceDefault implements IdentityProvisioningS
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }
-        Users user = userRepository.findByIdentityUserId(request.identityUserId()).orElseGet(() -> {
-            Users created = new Users(request.email());
-            created.setIdentityUserId(request.identityUserId());
-            return created;
-        });
-        user.setEmail(request.email());
+        Users user = userRepository.findByIdentityUserId(request.identityUserId())
+                .orElseGet(() -> new Users(request.email(), request.identityUserId()));
+        user.changeEmail(request.email());
         if (request.playerId() != null) playerRepository.findById(request.playerId()).ifPresent(player -> {
-            if (request.firstName() != null) player.setFirstname(request.firstName());
-            if (request.lastName() != null) player.setLastname(request.lastName());
-            user.setPlayer(player);
+            player.rename(request.firstName(), request.lastName());
+            user.linkPlayer(player);
         });
         userRepository.save(user);
     }

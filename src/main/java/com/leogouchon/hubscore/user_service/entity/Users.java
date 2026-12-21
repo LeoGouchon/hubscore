@@ -40,6 +40,20 @@ public class Users {
         this.player = player;
     }
 
+    // A user created from an identity server account.
+    public Users(String email, UUID identityUserId) {
+        this(email);
+        this.identityUserId = Objects.requireNonNull(identityUserId, "Identity user id must not be null");
+    }
+
+    public void changeEmail(String email) {
+        this.email = Objects.requireNonNull(email, "Email must not be null");
+    }
+
+    public void linkPlayer(Players player) {
+        this.player = Objects.requireNonNull(player, "Player must not be null");
+    }
+
     public UserRole effectiveRole() {
         return role == null ? UserRole.USER : role;
     }
