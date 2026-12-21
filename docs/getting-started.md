@@ -89,7 +89,8 @@ Rapport de couverture : `target/site/jacoco/index.html`. Santé de l'API : `GET 
   même valeur que dans l'identity server local (par exemple `openssl rand -hex 32`). Il n'a plus de valeur par
   défaut : absent, trop court ou laissé à l'ancien `hubscore-secret`, l'API refuse de démarrer.
 - **Jeton de test** : `scripts/dev-token.sh <email> <mot de passe>` affiche un jeton d'accès de l'identity server
-  local (flux PKCE du client `kicker-client`, valable 10 minutes). Comptes de seed de l'identity server :
+  local (flux PKCE du client `kicker-client`, valable 10 minutes). Le script refuse tout autre serveur que
+  `http://localhost` ou `http://127.0.0.1` : il ne sert jamais en production. Comptes de seed de l'identity server :
   `admin@gmail.com` / `admin` (`ADMIN` dans hubscore) et `user@gmail.com` / `user` (`USER`). Il n'y a pas de compte
   `MODERATOR` : passe un utilisateur local en `MODERATOR` dans `users.role` le temps du test, puis remets-le.
 

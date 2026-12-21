@@ -7,6 +7,7 @@
 #
 # Overridable: IDENTITY_URL (http://localhost:8081), CLIENT_ID (kicker-client), REDIRECT_URI (http://localhost:5173/),
 # RESOURCE (default-api). The client and its redirect URI must be declared in the identity server's config.yml.
+# IDENTITY_URL must be http://localhost[:port] or http://127.0.0.1[:port]: any other server is refused.
 set -uo pipefail
 
 if [ $# -ne 2 ]; then
@@ -20,6 +21,14 @@ REDIRECT=${REDIRECT_URI:-http://localhost:5173/}
 RESOURCE=${RESOURCE:-default-api}
 EMAIL=$1
 PASS=$2
+
+# Local identity server only: never a shared or production one (real passwords would end up in the shell history).
+# Strict match: host then an optional numeric port, nothing else (rejects http://localhost:8081@other.host).
+if [[ ! $ID =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?/?$ ]]; then
+  echo "Refused: IDENTITY_URL must be a local identity server (http://localhost[:port] or http://127.0.0.1[:port])." >&2
+  exit 2
+fi
+ID=${ID%/}
 
 urlencode() { local s=$1 out="" c i; for ((i = 0; i < ${#s}; i++)); do c=${s:i:1}; case $c in [a-zA-Z0-9.~_-]) out+=$c ;; *) out+=$(printf '%%%02X' "'$c") ;; esac; done; printf '%s' "$out"; }
 
