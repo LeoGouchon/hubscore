@@ -60,6 +60,16 @@ class PlayerControllerV1Tests {
     }
 
     @Test
+    void should_return_400_when_size_exceeds_50() throws Exception {
+        mockMvc.perform(get("/api/v1/players").param("size", "51"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.size").exists());
+
+        verifyNoInteractions(playerService);
+    }
+
+    @Test
     void should_return_401_when_listing_unlinked_players_without_token() throws Exception {
         mockMvc.perform(get("/api/v1/players/unlinked"))
                 .andExpect(status().isUnauthorized());
