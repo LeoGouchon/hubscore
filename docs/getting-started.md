@@ -88,6 +88,15 @@ Rapport de couverture : `target/site/jacoco/index.html`. Santé de l'API : `GET 
 - `BACKEND_PROVISIONING_SECRET` est **obligatoire** et fait au moins 32 caractères : pose-le dans `.env`, avec la
   même valeur que dans l'identity server local (par exemple `openssl rand -hex 32`). Il n'a plus de valeur par
   défaut : absent, trop court ou laissé à l'ancien `hubscore-secret`, l'API refuse de démarrer.
+- **Jeton de test** : `scripts/dev-token.sh <email> <mot de passe>` affiche un jeton d'accès de l'identity server
+  local (flux PKCE du client `kicker-client`, valable 10 minutes). Comptes de seed de l'identity server :
+  `admin@gmail.com` / `admin` (`ADMIN` dans hubscore) et `user@gmail.com` / `user` (`USER`). Il n'y a pas de compte
+  `MODERATOR` : passe un utilisateur local en `MODERATOR` dans `users.role` le temps du test, puis remets-le.
+
+  ```bash
+  TOKEN=$(./scripts/dev-token.sh admin@gmail.com admin)
+  curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/me
+  ```
 
 ## Problèmes fréquents
 
