@@ -8,6 +8,8 @@ import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.user_service.exception.InvalidProvisioningSecretException;
 import com.leogouchon.hubscore.user_service.exception.UserNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.InvalidPropertyException;
@@ -131,6 +133,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 ? "Resource not found"
                 : e.getMessage();
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponseDTO(message));
+    }
+
+    // Validation run by a service rather than by Spring MVC (the provisioning body, checked after its secret).
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleConstraintViolationException(ConstraintViolationException e) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        for (ConstraintViolation<?> violation : e.getConstraintViolations()) {
+            errors.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage());
+        }
+        return ResponseEntity.badRequest().body(new ApiErrorResponseDTO(VALIDATION_FAILED, errors));
     }
 
     // A request parameter that cannot be bound, such as a list index past the binder's auto-grow limit

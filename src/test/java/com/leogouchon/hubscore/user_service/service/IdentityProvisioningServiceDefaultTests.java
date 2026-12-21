@@ -8,6 +8,8 @@ import com.leogouchon.hubscore.user_service.entity.Users;
 import com.leogouchon.hubscore.user_service.exception.InvalidProvisioningSecretException;
 import com.leogouchon.hubscore.user_service.repository.UserRepository;
 import com.leogouchon.hubscore.user_service.service.impl.IdentityProvisioningServiceDefault;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -37,7 +39,7 @@ class IdentityProvisioningServiceDefaultTests {
         userRepository = mock(UserRepository.class);
         playerRepository = mock(PlayerRepository.class);
         service = new IdentityProvisioningServiceDefault(userRepository, playerRepository,
-                new IdentityProvisioningProperties(SECRET));
+                Validation.buildDefaultValidatorFactory().getValidator(), new IdentityProvisioningProperties(SECRET));
     }
 
     @Test
@@ -53,6 +55,26 @@ class IdentityProvisioningServiceDefaultTests {
         assertThatThrownBy(() -> service.provision(null, request(PLAYER_ID)))
                 .isInstanceOf(InvalidProvisioningSecretException.class)
                 .hasMessage("Invalid provisioning secret");
+        verifyNoInteractions(userRepository, playerRepository);
+    }
+
+    @Test
+    void should_reject_secret_before_validating_body_when_secret_is_wrong_and_body_invalid() {
+        IdentityUserProvisionRequestDTO invalid = new IdentityUserProvisionRequestDTO(null, "not-an-email", null, null, null);
+
+        assertThatThrownBy(() -> service.provision("b".repeat(32), invalid))
+                .isInstanceOf(InvalidProvisioningSecretException.class);
+        verifyNoInteractions(userRepository, playerRepository);
+    }
+
+    @Test
+    void should_reject_invalid_body_when_secret_is_valid() {
+        IdentityUserProvisionRequestDTO invalid = new IdentityUserProvisionRequestDTO(null, "not-an-email", null, null, null);
+
+        assertThatThrownBy(() -> service.provision(SECRET, invalid))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .extracting(violation -> violation.getPropertyPath().toString())
+                        .containsExactlyInAnyOrder("identityUserId", "email"));
         verifyNoInteractions(userRepository, playerRepository);
     }
 

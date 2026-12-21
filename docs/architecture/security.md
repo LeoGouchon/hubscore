@@ -66,7 +66,8 @@ Le détail par endpoint est dans [api.md](api.md).
 - **Provisioning** : quand un compte est créé côté identity server, celui-ci appelle
   `POST /api/internal/identity-users` avec l'en-tête `X-Identity-Provisioning-Secret`. Le controller délègue à
   `IdentityProvisioningService` : le secret est comparé en temps constant (`MessageDigest.isEqual`), un secret faux
-  donne `401` (`InvalidProvisioningSecretException`). Le corps est un `record` validé (`400` sinon). Hubscore crée ou
+  ou absent donne `401` (`InvalidProvisioningSecretException`). Le corps, un `record`, n'est validé qu'ensuite, par le
+  service (`ConstraintViolationException`, `400`) : sans le secret, un appelant n'apprend rien des champs attendus. Hubscore crée ou
   met à jour l'utilisateur (`identity_user_id`, e-mail) et, si un `playerId` est fourni, le relie à ce joueur. En
   production, nginx répond `404` à tout `/api/internal/` venu d'Internet : l'identity server appelle l'API par le
   réseau Docker.

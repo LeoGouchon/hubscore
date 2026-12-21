@@ -6,6 +6,8 @@ import com.leogouchon.hubscore.user_service.exception.InvalidProvisioningSecretE
 import com.leogouchon.hubscore.user_service.repository.UserRepository;
 import com.leogouchon.hubscore.user_service.service.IdentityProvisioningService;
 import com.leogouchon.hubscore.user_service.service.IdentityUserSynchronizer;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -19,9 +21,9 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -71,49 +73,39 @@ class IdentityProvisioningControllerTests {
                 .andExpect(jsonPath("$.message").value("Invalid provisioning secret"));
     }
 
+    // the body is validated by the service after the secret: a caller without it gets no field errors
     @Test
-    void should_return_400_when_email_is_missing() throws Exception {
-        String body = """
-                {"identityUserId":"%s"}
-                """.formatted(IDENTITY_USER_ID);
+    void should_return_401_without_field_errors_when_body_is_invalid_and_secret_is_wrong() throws Exception {
+        doThrow(new InvalidProvisioningSecretException())
+                .when(identityProvisioningService).provision(eq("wrong"), any());
 
-        mockMvc.perform(post(URL).header(HEADER, SECRET).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.errors.email").exists());
-
-        verifyNoInteractions(identityProvisioningService);
+        mockMvc.perform(post(URL).header(HEADER, "wrong").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid provisioning secret"))
+                .andExpect(jsonPath("$.errors.email").doesNotExist());
     }
 
     @Test
-    void should_return_400_when_identity_user_id_is_missing() throws Exception {
+    void should_return_400_with_field_errors_when_service_rejects_body() throws Exception {
+        IdentityUserProvisionRequestDTO invalid = new IdentityUserProvisionRequestDTO(IDENTITY_USER_ID, "not-an-email",
+                null, null, null);
+        doThrow(new ConstraintViolationException(Validation.buildDefaultValidatorFactory().getValidator().validate(invalid)))
+                .when(identityProvisioningService).provision(eq(SECRET), any());
+
         mockMvc.perform(post(URL).header(HEADER, SECRET).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"alice@mail.com\"}"))
+                        .content("{\"identityUserId\":\"%s\",\"email\":\"not-an-email\"}".formatted(IDENTITY_USER_ID)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.errors.identityUserId").exists());
-
-        verifyNoInteractions(identityProvisioningService);
-    }
-
-    @Test
-    void should_return_400_when_email_is_invalid() throws Exception {
-        String body = """
-                {"identityUserId":"%s","email":"not-an-email"}
-                """.formatted(IDENTITY_USER_ID);
-
-        mockMvc.perform(post(URL).header(HEADER, SECRET).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.email").exists());
-
-        verifyNoInteractions(identityProvisioningService);
     }
 
     @Test
-    void should_return_400_when_secret_header_is_missing() throws Exception {
-        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
-                .andExpect(status().isBadRequest());
+    void should_return_401_when_secret_header_is_missing() throws Exception {
+        doThrow(new InvalidProvisioningSecretException())
+                .when(identityProvisioningService).provision(isNull(), any());
 
-        verifyNoInteractions(identityProvisioningService);
+        mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid provisioning secret"));
     }
 }
