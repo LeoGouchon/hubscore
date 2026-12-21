@@ -376,6 +376,21 @@ class KickerMatchControllerTests {
         verifyNoInteractions(matchService);
     }
 
+    @Test
+    void should_return_400_without_class_name_or_value_when_filter_value_cannot_be_converted() throws Exception {
+        String body = mockMvc.perform(get("/api/v1/kicker/matches")
+                        .param("operator", "XYZ")
+                        .param("groups[0].playerIds[0]", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.operator").value("Invalid value"))
+                .andExpect(jsonPath("$.errors['groups[0].playerIds[0]']").value("Invalid value"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("com.leogouchon", "java.", "XYZ", "abc");
+        verifyNoInteractions(matchService);
+    }
+
     // the filter binds unprefixed names (operator, groups[i]...); the "filter." prefix is ignored, see docs/tech-debt.md
     @Test
     void should_return_400_when_filter_groups_exceed_10() throws Exception {

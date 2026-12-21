@@ -58,7 +58,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
         for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
-            errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
+            errors.putIfAbsent(fieldError.getField(), messageOf(fieldError));
         }
         return handleExceptionInternal(ex, new ApiErrorResponseDTO(VALIDATION_FAILED, errors), headers, status, request);
     }
@@ -71,7 +71,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             if (result instanceof ParameterErrors parameterErrors && parameterErrors.hasFieldErrors()) {
                 // a @Valid object validated with the other parameters: report its fields, as for a request body
                 for (FieldError fieldError : parameterErrors.getFieldErrors()) {
-                    errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
+                    errors.putIfAbsent(fieldError.getField(), messageOf(fieldError));
                 }
                 continue;
             }
@@ -82,6 +82,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             }
         }
         return handleExceptionInternal(ex, new ApiErrorResponseDTO(VALIDATION_FAILED, errors), headers, status, request);
+    }
+
+    // A binding failure carries the conversion error (Java type and rejected value): never echo it.
+    private static String messageOf(FieldError fieldError) {
+        return fieldError.isBindingFailure() ? "Invalid value" : fieldError.getDefaultMessage();
     }
 
     // Never echo the rejected value.
