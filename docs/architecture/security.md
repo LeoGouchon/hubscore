@@ -100,8 +100,9 @@ En production, l'API est derrière le nginx de `vps-infra`, qui termine le HTTPS
 - **HSTS** : posé par nginx seul. Spring Security ne l'envoie pas (`httpStrictTransportSecurity` désactivé) : il
   enverrait son propre en-tête (1 an, `includeSubDomains`) dès qu'il voit la requête en HTTPS, ce qui empêcherait de
   monter la durée par paliers.
-- **IP et schéma du client** : `server.forward-headers-strategy: native` (`config/application.example.yml`) active
-  le `RemoteIpValve` de Tomcat. `request.getRemoteAddr()` (log d'un code d'accès refusé) et `request.isSecure()`
+- **IP et schéma du client** : `server.forward-headers-strategy: native` (`config/application.example.yml` en local,
+  variable `SERVER_FORWARD_HEADERS_STRATEGY` du `compose.yml` de `vps-infra` en production) active le
+  `RemoteIpValve` de Tomcat. `request.getRemoteAddr()` (log d'un code d'accès refusé) et `request.isSecure()`
   reprennent alors `X-Forwarded-For` et `X-Forwarded-Proto`. Le valve ne fait confiance qu'aux proxys des réseaux
   privés et locaux (`internalProxies` par défaut : `10/8`, `172.16/12`, `192.168/16`, `127/8`…) : un client qui
   joint l'API directement depuis Internet ne peut pas forger son IP. nginx, lui, écrase `X-Forwarded-For` par l'IP

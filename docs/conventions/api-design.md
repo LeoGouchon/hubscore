@@ -115,6 +115,8 @@ Ce que produit le handler :
 - erreurs de Spring MVC : le message est la `reason` d'une `ResponseStatusException`, sinon la phrase du statut
   (`"Bad Request"`, `"Not Found"`, `"Method Not Allowed"`…) ;
 - validation (corps, paramètres) : `400` `"Validation failed"`, `errors` = champ ou paramètre → premier message ;
+  une valeur qu'on ne peut pas convertir (champ d'un `@ModelAttribute`) donne `"Invalid value"`, sans le type Java
+  ni la valeur saisie ;
 - paramètre mal typé : `400` `"Invalid value for parameter '<nom>'"`, sans la valeur saisie (`handleTypeMismatch`).
 
 **État** : handler conforme à l'ADR 0006 (filet `500`, conflits en base en `409`, plus de message brut d'une
