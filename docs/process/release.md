@@ -39,16 +39,26 @@ gh pr create --base main --head dev --title "chore(release): 2026-11-24"
 
 ## Merger
 
-- **Sans squash** (« Rebase and merge » ou merge commit) : `main` doit rester un ancêtre de `dev`, et les messages
-  Conventional Commits de chaque PR doivent arriver sur `main`, car semantic-release les lit pour calculer la version.
+- **En fast-forward uniquement**, en local, une fois la CI de la PR verte (GitHub marque alors la PR comme mergée) :
+
+  ```bash
+  git fetch origin
+  git merge-base --is-ancestor origin/main origin/dev && git push origin origin/dev:main
+  ```
+
+- **Pourquoi** : `release.yml` saute la release si le message du dernier commit poussé contient `chore(release)`.
+  Un merge commit GitHub reprend le titre de la PR (`chore(release): <date>`) : la release est sautée, seul le
+  déploiement passe. Un squash ou un « Rebase and merge » écrit d'autres commits : `main` ne serait plus un ancêtre
+  de `dev`, et un squash efface les messages que semantic-release lit pour calculer la version.
 - Ne jamais committer directement sur `main`. Un correctif urgent passe par une branche `fix/…` depuis `dev`, puis par
   une release.
 
 ## Après le merge
 
 - [ ] Les workflows `Release new version` et `CI/CD Backend Docker Deploy` sont verts ; le ping final répond.
-- [ ] Le commit `chore(release): <version>` créé sur `main` est ramené dans `dev` (PR `main` → `dev`), pour que
-      `pom.xml` et `CHANGELOG.md` restent alignés.
+- [ ] Le commit `chore(release): <version>` créé sur `main` est ramené dans `dev` (PR `main` → `dev`, merge commit), pour que
+      `pom.xml` et `CHANGELOG.md` restent alignés. Titre sans `chore(release)` (par exemple
+      `chore: sync release <version> into dev`) : ce merge commit peut être le dernier de `dev` à la release suivante.
 - [ ] Vérifier la production : une lecture, une écriture, une route authentifiée depuis kicker-app.
 - [ ] En cas de régression : revert de la PR fautive sur `dev`, puis nouvelle release. Une migration déjà appliquée ne
       se défait pas par un revert : écrire une migration corrective.
