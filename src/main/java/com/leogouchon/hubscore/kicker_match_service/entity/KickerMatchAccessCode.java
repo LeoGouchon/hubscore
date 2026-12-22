@@ -73,9 +73,9 @@ public class KickerMatchAccessCode {
         return expiresAt != null && expiresAt.toInstant().isBefore(Instant.now());
     }
 
-    public void markUsed() {
+    public void markUsed(Timestamp usedAt) {
         this.usageCount++;
-        this.lastUsedAt = new Timestamp(System.currentTimeMillis());
+        this.lastUsedAt = usedAt;
     }
 
     public void revoke(KickerMatchAccessCodeRevokedReason revokedReason) {

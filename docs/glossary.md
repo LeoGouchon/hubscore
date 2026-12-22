@@ -52,7 +52,8 @@ L'un des deux camps d'un match, composé d'un ou deux joueurs. Le match est donc
 _À éviter_ : team (c'est un autre concept), côté.
 
 **Score** (`scoreA`, `scoreB`) :
-Le nombre de buts de chaque équipe. L'un des deux vaut exactement 10.
+Le nombre de buts de chaque équipe. L'un des deux vaut exactement 10 ; l'autre peut être négatif, jusqu'à −10
+(règle de bar).
 
 **Partenaire** (`PartnerStatsDTO`) :
 Un joueur qui était dans la même équipe qu'un autre joueur pendant un match.
@@ -66,6 +67,7 @@ Une paire de joueurs, considérée à travers les matchs qu'ils ont joués ensem
 
 **Code d'accès** (`KickerMatchAccessCode`) :
 Un code créé par un admin qui permet d'enregistrer un match sans être connecté. Il peut expirer ou être **révoqué**.
+Chaque match enregistré avec le code compte comme un **usage** ; l'admin voit le nombre d'usages et la date du dernier.
 _À éviter_ : code match (libellé actuel du menu de kicker-app, à harmoniser), mot de passe.
 
 ## Classement et ELO
@@ -81,12 +83,24 @@ L'ELO calculé sur tous les matchs depuis le début.
 **ELO saisonnier** (`KickerEloSeasonal`, `playerCurrentSeasonalElo`) :
 L'ELO calculé uniquement sur les matchs d'une saison ; il repart de la valeur de départ à chaque saison.
 
+**Recalcul de l'ELO** (`recalculateElo`) :
+L'opération qui efface puis recalcule l'ELO global et l'ELO saisonnier de tous les joueurs, et la chance de victoire
+de tous les matchs, à partir de tous les matchs, dans l'ordre chronologique. Un admin la lance, et la suppression
+d'un match la déclenche.
+_À éviter_ : recalcul global (confusion avec l'ELO global seul).
+
 **Gain d'ELO** (`eloChange`, `eloWinTeamA`, `eloWinTeamB`) :
 Les points d'ELO gagnés ou perdus par un joueur, ou par chaque joueur d'une équipe, sur un match.
 _À éviter_ : delta (seul), points. `deltaElo` est un champ déprécié de l'API.
 
 **Chance de victoire** (`winChanceTeamA`, `winChanceTeamB`) :
-La probabilité de victoire de chaque équipe avant le match, déduite de l'ELO de ses joueurs.
+La probabilité de victoire de chaque équipe avant le match, estimée d'après les écarts de buts des matchs précédents,
+les plus récents comptant davantage. Ce n'est pas le résultat attendu qui sert au calcul de l'ELO.
+
+**Force** (`strength`) :
+L'écart de buts qu'un joueur apporte à son équipe face à un joueur moyen, estimé d'après ses matchs récents. Elle sert
+à la chance de victoire et n'est pas affichée.
+_À éviter_ : niveau, niveau en buts, note, ELO.
 
 **Joueur actif** :
 Un joueur qui a joué au moins un match dans les 90 jours précédant la date de référence.
@@ -95,7 +109,7 @@ Un joueur qui a joué au moins un match dans les 90 jours précédant la date de
 Un joueur qui apparaît au classement. Au classement depuis le début : au moins 10 matchs et actif. Au classement d'une
 saison : au moins 10 matchs dans la saison. Son ELO n'est montré qu'à partir de 10 matchs, qu'il soit actif ou non.
 
-**Saison** (`SeasonStatsResponseDTO`, `seasonYear`, `seasonQuarter`) :
+**Saison** (`KickerSeason`, `SeasonStatsResponseDTO`, `seasonYear`, `seasonQuarter`) :
 Un trimestre civil (année et trimestre T1 à T4). Les classements et l'ELO saisonnier sont calculés par saison.
 _À éviter_ : période, année.
 
@@ -106,3 +120,37 @@ _À éviter_ : ranking, rang.
 **Taux de victoire** (`winRate`) :
 La part de matchs gagnés parmi les matchs joués.
 _À éviter_ : ratio (libellé actuel de certaines colonnes de kicker-app), pourcentage victoire.
+
+**Podium de saison** :
+Les joueurs classés 1er (**champion de saison**, `SEASON_CHAMPION`), 2e (**vice-champion**) et 3e (**troisième de
+saison**) au classement d'une saison terminée.
+Des joueurs ex æquo partagent la même place.
+
+**Top 2 de saison**, **top 3 de saison** (`SEASON_TOP_TWO`, `SEASON_TOP_THREE`) :
+Finir une saison terminée à la 2e place ou mieux (top 2), à la 3e place ou mieux (top 3) : un champion de saison est
+aussi dans le top 2 et le top 3.
+_À éviter_ : vice-champion et troisième de saison pour parler de ces succès (ce sont des places, pas des succès).
+
+**Sommet d'ELO** (`ELO_PEAK`) :
+L'ELO global le plus haut atteint par un joueur, compté à partir de son 10e match.
+_À éviter_ : ELO max, record.
+
+## Succès
+
+**Succès** (`Achievement`) :
+Un objectif chiffré qu'un joueur atteint par ses matchs, par exemple gagner des matchs ou finir sur le podium d'une
+saison. Les seuils sont des nombres fixes, jamais des pourcentages ; un succès est attribué automatiquement. Jouer ne
+fait jamais perdre un succès obtenu ; il n'est retiré que s'il n'est plus mérité, après une correction de l'historique
+(match supprimé, recalcul de l'ELO) ou un changement du catalogue au déploiement (seuil relevé, succès retiré).
+_À éviter_ : achievement (hors du code), trophée, badge.
+
+**Niveau de succès** (`level`) :
+Un niveau de succès correspond à un seuil fixe d'un succès (par exemple 10, puis 25 victoires). Le niveau de succès
+d'un joueur est le plus haut niveau dont il a atteint le seuil, 0 s'il n'en a atteint aucun.
+_À éviter_ : niveau (seul), réservé à un futur niveau de compte, sauf dans l'interface à l'intérieur de l'affichage
+d'un succès, où le contexte suffit (« Victoires, niveau 2 ») ; palier ; rang (c'est le classement).
+
+**Part des joueurs** (`unlockedRatio`) :
+La part des joueurs ayant joué au moins un match qui ont obtenu un niveau de succès donné, entre 0 et 1 (« 12 % des
+joueurs »). Un joueur sans match ne compte pas ; un joueur inactif compte.
+_À éviter_ : rareté (dans kicker-app, la couleur de rareté dépend du numéro du niveau), taux de déblocage.

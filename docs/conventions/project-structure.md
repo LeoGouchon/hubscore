@@ -22,7 +22,9 @@ com.leogouchon.hubscore
     ├── exception/
     ├── repository/
     │   └── projection/
+    ├── scheduling/            tâches planifiées et actions au démarrage : appellent un service, comme un controller
     ├── service/               interfaces
+    │   ├── achievement/       règles des succès (une classe par succès) et leurs types
     │   └── impl/              implémentations XxxServiceDefault
     └── specification/
 ```
@@ -33,7 +35,7 @@ com.leogouchon.hubscore
 - Un domaine en appelle un autre **par son service** (`PlayerService`), pas par son repository. Les entités d'un
   autre domaine peuvent être référencées par une relation JPA.
 
-**État** : ⚠️ `IdentityProvisioningController` et `IdentityUserSynchronizer` utilisent `PlayerRepository`.
+**État** : ⚠️ `IdentityProvisioningServiceDefault` et `IdentityUserSynchronizer` utilisent `PlayerRepository`.
 
 ## Les couches
 
@@ -50,9 +52,9 @@ com.leogouchon.hubscore
 même avec une seule implémentation. C'est ce qui permet aujourd'hui deux implémentations d'ELO interchangeables et des
 tests qui simulent un service par son contrat.
 
-**État** : ⚠️ `InvitationService` et `IdentityUserSynchronizer` sont des classes sans interface ; `MeController`,
-`RoleController` et `IdentityProvisioningController` appellent `UserRepository` directement ; des services lèvent des
-`ResponseStatusException` (HTTP dans le service).
+**État** : ⚠️ `InvitationService` et `IdentityUserSynchronizer` sont des classes sans interface ; `MeController`
+et `RoleController` appellent `UserRepository` directement ; des services lèvent des `ResponseStatusException` (HTTP
+dans le service).
 
 ## Plusieurs implémentations
 
@@ -63,10 +65,14 @@ Quand une interface a plusieurs implémentations (ELO global et ELO saisonnier p
 - **on en choisit une** (vrai pattern strategy) : l'appelant injecte celle qu'il veut par son qualifier ;
 - **on les appelle toutes** à chaque fois : une **façade** (`KickerEloRecalculationService`, interface + `Default`)
   injecte `List<KickerEloService>` et fait l'enchaînement complet (dont le rafraîchissement de la vue). Les appelants
-  ne connaissent que la façade : une variante ajoutée demain ne demande de modifier aucun appelant.
+  ne connaissent que la façade : une variante ajoutée demain ne demande de modifier aucun appelant ;
+- **des règles sans état, toutes appelées ensemble** (les succès) : une classe `<Succès>AchievementRule` par règle
+  dans `service/achievement/`, `@Component` + `@Order` (sa place dans le catalogue), sans `@Qualifier`. Elles ne sont
+  pas des services : `AchievementCatalog` les injecte en `List<AchievementRule>`, les trie et vérifie leurs codes et
+  leurs seuils au démarrage. Ajouter une règle ne modifie aucune autre classe.
 
-**État** : ⚠️ l'ELO est dans le second cas mais sans façade : `KickerMatchServiceDefault` appelle les deux qualifiers et
-le rafraîchissement dans chaque écriture.
+**État** : ✅ la façade `KickerEloRecalculationService` sert à la création, à la suppression et au recalcul ; elle
+appelle les variantes d'ELO dans l'ordre de leur `@Order` et enchaîne aussi l'évaluation des succès.
 
 ## Fichiers satellites
 

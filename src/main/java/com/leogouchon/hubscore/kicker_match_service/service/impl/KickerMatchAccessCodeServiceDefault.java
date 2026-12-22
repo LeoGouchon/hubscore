@@ -5,11 +5,13 @@ import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatchAccessCode
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatchAccessCodeRevokedReason;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatchAccessCodeStatus;
 import com.leogouchon.hubscore.kicker_match_service.exception.InactiveKickerMatchAccessCodeException;
+import com.leogouchon.hubscore.kicker_match_service.exception.KickerMatchAccessCodeAlreadyExistsException;
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchAccessCodeRepository;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchAccessCodeService;
 import com.leogouchon.hubscore.user_service.entity.Users;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,7 @@ import java.util.UUID;
 public class KickerMatchAccessCodeServiceDefault implements KickerMatchAccessCodeService {
     private static final String ALPHANUMERIC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String CODE_ALREADY_EXISTS = "Access code already exists";
 
     private final KickerMatchAccessCodeRepository accessCodeRepository;
 
@@ -33,7 +36,13 @@ public class KickerMatchAccessCodeServiceDefault implements KickerMatchAccessCod
     @Transactional
     public KickerMatchAccessCodeResponseDTO createCode(String requestedCode, int length, Timestamp expiresAt, Users createdBy) {
         String code = resolveCode(requestedCode, length);
-        KickerMatchAccessCode accessCode = accessCodeRepository.save(new KickerMatchAccessCode(code, createdBy, expiresAt));
+        KickerMatchAccessCode accessCode;
+        try {
+            accessCode = accessCodeRepository.saveAndFlush(new KickerMatchAccessCode(code, createdBy, expiresAt));
+        } catch (DataIntegrityViolationException e) {
+            // the creator is always set, so only the unique code can fail: the same code was created concurrently
+            throw new KickerMatchAccessCodeAlreadyExistsException(CODE_ALREADY_EXISTS);
+        }
         return new KickerMatchAccessCodeResponseDTO(accessCode);
     }
 
@@ -76,8 +85,8 @@ public class KickerMatchAccessCodeServiceDefault implements KickerMatchAccessCod
 
     @Override
     @Transactional
-    public void markCodeUsed(KickerMatchAccessCode accessCode) {
-        accessCode.markUsed();
+    public void markCodeUsed(KickerMatchAccessCode accessCode, Timestamp usedAt) {
+        accessCode.markUsed(usedAt);
     }
 
     private String generateUniqueCode(int length) {
@@ -95,7 +104,7 @@ public class KickerMatchAccessCodeServiceDefault implements KickerMatchAccessCod
 
         String code = normalizeCode(requestedCode);
         if (accessCodeRepository.existsByCode(code)) {
-            throw new IllegalArgumentException("Access code already exists");
+            throw new KickerMatchAccessCodeAlreadyExistsException(CODE_ALREADY_EXISTS);
         }
         return code;
     }

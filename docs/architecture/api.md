@@ -37,10 +37,14 @@ Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.m
 | -------------------------------------------------- | ------ | ----------------------------------------------------- |
 | `GET /api/v1/players?page&size&sport&teamId`       | public | liste paginée (`size` 1 à 50)                         |
 | `GET /api/v1/players/{id}`                         | public | un joueur                                             |
-| `GET /api/v1/players/unlinked?sport&teamId`        | public | joueurs sans compte (pour les invitations)            |
+| `GET /api/v1/players/unlinked?sport&teamId`        | `ADMIN`, `MODERATOR` | joueurs sans compte (pour les invitations) |
 | `POST /api/v1/players`                             | auth   | crée un joueur (`firstname`, `lastname`, `teamIds`)   |
 | `DELETE /api/v1/players/{id}`                      | auth   | supprime un joueur                                    |
 | `GET /api/v1/teams?isKicker&isSquash`              | auth   | teams filtrées par flags (par défaut : kicker)        |
+
+`GET /api/v1/players/unlinked` est la seule exception à la règle des `GET` publics sous `/api/v1/players/**` (écart
+accepté, voir `specs/public-api-protection/1-brief.md`) : la route reste ouverte dans `SecurityConfig`, et c'est
+`@PreAuthorize` qui répond `401` sans jeton et `403` pour le rôle `USER`.
 
 ### Matchs et statistiques (`kicker_match_service`)
 
@@ -50,10 +54,11 @@ Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.m
 | `GET /api/v1/kicker/matches/{id}`                    | public  | un match                                              |
 | `POST /api/v1/kicker/matches`                        | auth    | crée un match                                         |
 | `POST /api/v1/kicker/matches/public`                 | public  | crée un match avec un code d'accès (`{ code, match }`) |
-| `DELETE /api/v1/kicker/matches/{id}`                 | `ADMIN` | supprime un match et recalcule l'ELO suivant          |
-| `POST /api/v1/kicker/matches/recalculate-elo`        | `ADMIN` | recalcule tout l'ELO                                  |
+| `DELETE /api/v1/kicker/matches/{id}`                 | `ADMIN` | supprime un match, recalcule tout l'ELO et les chances de victoire |
+| `POST /api/v1/kicker/matches/recalculate-elo`        | `ADMIN` | recalcule tout l'ELO et les chances de victoire       |
 | `GET /api/v1/kicker/stats/...`                       | public  | statistiques (voir [elo-and-stats.md](elo-and-stats.md)) |
-| `POST /api/v1/admin/kicker-match-codes`              | `ADMIN` | crée un code d'accès                                  |
+| `GET /api/v1/kicker/players/{playerId}/achievements` | public  | succès d'un joueur, tout le catalogue, part des joueurs par niveau (voir [achievements.md](achievements.md#lecture)) |
+| `POST /api/v1/admin/kicker-match-codes`              | `ADMIN` | crée un code d'accès (`201`, `409` si le code existe) |
 | `GET /api/v1/admin/kicker-match-codes`               | `ADMIN` | liste les codes (révoque au passage les expirés)      |
 | `PATCH /api/v1/admin/kicker-match-codes/{id}/revoke` | `ADMIN` | révoque un code                                       |
 
@@ -64,7 +69,8 @@ Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.m
 - `filter.operator` (`AND`, `OR`) et `filter.groups[i].operator` (`AND`, `OR`, `WITH`, `AGAINST`) avec
   `filter.groups[i].playerIds[j]` : filtre avancé ; `WITH` et `AGAINST` prennent exactement deux joueurs distincts ;
 - `date` : un jour (timestamp en millisecondes), interprété dans le fuseau `Europe/Paris` ;
-- `dateOrder` : `ascend` (défaut) ou `descend`.
+- `dateOrder` : `ascend` (défaut) ou `descend`, sur la date puis l'`id` (pages stables même pour des matchs du même
+  instant).
 
 **Match en réponse** (`KickerMatchResponseDTO`) : joueurs (avec ELO global et saisonnier avant match s'ils sont
 visibles), scores, `eloWinTeamA` / `eloWinTeamB` (variation signée de chaque équipe), `winChanceTeamA` /

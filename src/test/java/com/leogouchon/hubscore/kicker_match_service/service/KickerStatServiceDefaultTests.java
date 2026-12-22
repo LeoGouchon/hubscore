@@ -10,6 +10,7 @@ import com.leogouchon.hubscore.kicker_match_service.repository.projection.Global
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.LastKickerEloByDateProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.SeasonStatsProjection;
 import com.leogouchon.hubscore.kicker_match_service.service.impl.KickerStatServiceDefault;
+import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.player_service.service.PlayerService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -24,9 +25,11 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -150,6 +153,16 @@ class KickerStatServiceDefaultTests {
 
         assertThat(dto.getRankLastWeek()).isNull();
         assertThat(dto.getEloLastWeek()).isNull();
+    }
+
+    @Test
+    void should_throw_player_not_found_when_player_stats_of_unknown_player() {
+        UUID playerId = UUID.randomUUID();
+        when(playerService.getPlayer(playerId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> serviceAt(Instant.parse("2026-11-25T11:00:00Z")).getPlayerStats(playerId))
+                .isInstanceOf(PlayerNotFoundException.class)
+                .hasMessage("Player not found");
     }
 
     private void givenGlobalRanking(UUID playerId, int rank, Integer currentElo) {

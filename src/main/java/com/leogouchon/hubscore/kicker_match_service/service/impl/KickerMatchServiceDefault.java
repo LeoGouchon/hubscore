@@ -8,29 +8,26 @@ import com.leogouchon.hubscore.kicker_match_service.dto.controller_params.Player
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerElo;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerEloSeasonal;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatchAccessCode;
+import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatchWinChances;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloSeasonalRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchRepository;
+import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchWinChanceRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.EloVisibilityProjection;
-import com.leogouchon.hubscore.kicker_match_service.service.EloCalculatorService;
-import com.leogouchon.hubscore.kicker_match_service.service.KickerEloService;
+import com.leogouchon.hubscore.kicker_match_service.service.KickerEloRecalculationService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchAccessCodeService;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerMatchService;
-import com.leogouchon.hubscore.kicker_match_service.service.PlayerMatchFactsViewService;
 import com.leogouchon.hubscore.kicker_match_service.specification.KickerMatchSpecifications;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import com.leogouchon.hubscore.player_service.service.PlayerService;
 import com.leogouchon.hubscore.user_service.entity.Users;
 import jakarta.persistence.EntityNotFoundException;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -42,32 +39,25 @@ public class KickerMatchServiceDefault implements KickerMatchService {
     private final KickerEloRepository kickerEloRepository;
     private final KickerEloSeasonalRepository kickerEloSeasonalRepository;
     private final PlayerService playerService;
-    private final KickerEloService kickerEloService;
-    private final KickerEloService kickerEloSeasonalService;
-    private final PlayerMatchFactsViewService playerMatchFactsViewService;
-    private final EloCalculatorService eloCalculator;
+    private final KickerMatchWinChanceRepository winChanceRepository;
     private final KickerMatchAccessCodeService accessCodeService;
+    private final KickerEloRecalculationService eloRecalculationService;
 
-    @Autowired
     public KickerMatchServiceDefault(
             KickerMatchRepository matchRepository,
             KickerEloRepository kickerEloRepository,
             KickerEloSeasonalRepository kickerEloSeasonalRepository,
             PlayerService playerService,
-            @Qualifier("globalEloService") KickerEloService kickerEloService,
-            @Qualifier("seasonalEloService") KickerEloService kickerEloSeasonalService,
-            PlayerMatchFactsViewService playerMatchFactsViewService,
-            EloCalculatorService eloCalculator,
-            KickerMatchAccessCodeService accessCodeService) {
+            KickerMatchWinChanceRepository winChanceRepository,
+            KickerMatchAccessCodeService accessCodeService,
+            KickerEloRecalculationService eloRecalculationService) {
         this.matchRepository = matchRepository;
         this.kickerEloRepository = kickerEloRepository;
         this.kickerEloSeasonalRepository = kickerEloSeasonalRepository;
         this.playerService = playerService;
-        this.kickerEloService = kickerEloService;
-        this.kickerEloSeasonalService = kickerEloSeasonalService;
-        this.playerMatchFactsViewService = playerMatchFactsViewService;
-        this.eloCalculator = eloCalculator;
+        this.winChanceRepository = winChanceRepository;
         this.accessCodeService = accessCodeService;
+        this.eloRecalculationService = eloRecalculationService;
     }
 
     @Transactional
@@ -103,6 +93,9 @@ public class KickerMatchServiceDefault implements KickerMatchService {
             throw new IllegalArgumentException("Players must be unique (2 or 4 distinct players)");
         }
 
+        // Lock before the match takes its date: a concurrent creation commits first and gets an earlier date, so the win
+        // chance computed below sees every earlier match. Taken after the INSERT, two concurrent creations would deadlock.
+        matchRepository.lockForEloRecalculation();
         KickerMatches match = new KickerMatches(
                 playerA1.get(),
                 playerA2.orElse(null),
@@ -114,10 +107,7 @@ public class KickerMatchServiceDefault implements KickerMatchService {
         );
 
         matchRepository.save(match);
-
-        kickerEloService.calculateElo(match);
-        kickerEloSeasonalService.calculateElo(match);
-        playerMatchFactsViewService.refreshAfterCommit();
+        eloRecalculationService.handleMatchCreated(match);
 
         return match;
     }
@@ -137,36 +127,36 @@ public class KickerMatchServiceDefault implements KickerMatchService {
                 null
         );
 
-        accessCodeService.markCodeUsed(accessCode);
+        accessCodeService.markCodeUsed(accessCode, match.getCreatedAt());
         return match;
     }
 
     @Transactional
     @Override
     public void deleteMatch(UUID id) {
+        // lock before reading the match: a concurrent deletion of the same match commits first, so this one gets a 404
+        // instead of a failed DELETE; taken after the DELETE, two concurrent deletions would deadlock
+        matchRepository.lockForEloRecalculation();
         KickerMatches match = matchRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("match not found: " + id));
 
-        Timestamp cutoff = match.getCreatedAt();
-
         matchRepository.delete(match);
+        // send the pending delete to the database so the recalculation does not read the deleted match
+        matchRepository.flush();
 
-        kickerEloService.recalculateFromDate(cutoff);
-        kickerEloSeasonalService.recalculateFromDate(cutoff);
-        playerMatchFactsViewService.refreshAfterCommit();
+        eloRecalculationService.recalculateElo();
     }
 
     public void recalculateElo() {
-        kickerEloService.recalculateAllElo();
-        kickerEloSeasonalService.recalculateAllElo();
-        playerMatchFactsViewService.refresh();
+        eloRecalculationService.recalculateElo();
     }
 
 
     public Page<KickerMatchResponseDTO> getMatches(int page, int size, List<UUID> playerIds, PlayerFilterDTO playerFilterDTO, Long date, String dateOrder) {
         Specification<KickerMatches> filter = KickerMatchSpecifications.withFilters(playerIds, playerFilterDTO, date);
 
-        Sort sort = Sort.by("createdAt");
+        // id breaks ties between matches recorded at the same instant: no match on two pages, none skipped.
+        Sort sort = Sort.by("createdAt", "id");
 
         sort = "descend".equalsIgnoreCase(dateOrder)
                 ? sort.descending()
@@ -191,6 +181,8 @@ public class KickerMatchServiceDefault implements KickerMatchService {
         Map<UUID, Set<UUID>> visibleSeasonalEloBeforeMatch = groupVisiblePairs(
                 kickerEloSeasonalRepository.findVisibleSeasonalEloBeforeMatchPairs(matchIds, MIN_RANKED_MATCHES)
         );
+        Map<UUID, Double> winChanceTeamAByMatchId = winChanceRepository.findAllById(matchIds).stream()
+                .collect(Collectors.toMap(KickerMatchWinChances::getMatchId, KickerMatchWinChances::getWinChanceTeamA));
 
         Map<UUID, KickerElo> eloMap = elos.stream()
                 .collect(Collectors.toMap(e -> e.getMatch().getId(), e -> e, (existing, duplicate) -> existing));
@@ -200,16 +192,6 @@ public class KickerMatchServiceDefault implements KickerMatchService {
                 .collect(Collectors.groupingBy(
                         e -> e.getMatch().getId(),
                         Collectors.toMap(e -> e.getPlayer().getId(), KickerElo::getEloChange)
-                ));
-        Map<UUID, Map<UUID, Integer>> rawGlobalEloBeforeMatchByMatchId = elos.stream()
-                .collect(Collectors.groupingBy(
-                        e -> e.getMatch().getId(),
-                        Collectors.toMap(e -> e.getPlayer().getId(), KickerElo::getEloBeforeMatch)
-                ));
-        Map<UUID, Map<UUID, Integer>> rawSeasonalEloBeforeMatchByMatchId = seasonalElos.stream()
-                .collect(Collectors.groupingBy(
-                        e -> e.getMatch().getId(),
-                        Collectors.toMap(e -> e.getPlayer().getId(), KickerEloSeasonal::getEloBeforeMatch)
                 ));
         Map<UUID, Map<UUID, Integer>> visibleGlobalEloBeforeMatchByMatchId = elos.stream()
                 .filter(e -> isVisible(visibleGlobalEloBeforeMatch, e.getMatch().getId(), e.getPlayer().getId()))
@@ -239,13 +221,7 @@ public class KickerMatchServiceDefault implements KickerMatchService {
                             globalEloBeforeMatchByPlayerId,
                             seasonalEloBeforeMatchByPlayerId
                     );
-                    Double winChanceTeamA = getWinChanceTeamA(
-                            m,
-                            rawGlobalEloBeforeMatchByMatchId.getOrDefault(m.getId(), Map.of()),
-                            rawSeasonalEloBeforeMatchByMatchId.getOrDefault(m.getId(), Map.of()),
-                            visibleGlobalEloBeforeMatch,
-                            visibleSeasonalEloBeforeMatch
-                    );
+                    Double winChanceTeamA = winChanceTeamAByMatchId.get(m.getId());
                     KickerMatchMetrics metrics = new KickerMatchMetrics(
                             eloChange,
                             eloSeasonalChange,
@@ -282,10 +258,6 @@ public class KickerMatchServiceDefault implements KickerMatchService {
 
             KickerElo elo = elos.stream().findFirst().orElse(null);
             KickerEloSeasonal eloSeasonal = seasonalElos.stream().findFirst().orElse(null);
-            Map<UUID, Integer> rawGlobalEloBeforeMatchByPlayerId = elos.stream()
-                    .collect(Collectors.toMap(e -> e.getPlayer().getId(), KickerElo::getEloBeforeMatch));
-            Map<UUID, Integer> rawSeasonalEloBeforeMatchByPlayerId = seasonalElos.stream()
-                    .collect(Collectors.toMap(e -> e.getPlayer().getId(), KickerEloSeasonal::getEloBeforeMatch));
             Map<UUID, Integer> globalEloBeforeMatchByPlayerId = elos.stream()
                     .filter(e -> isVisible(visibleGlobalEloBeforeMatch, e.getMatch().getId(), e.getPlayer().getId()))
                     .collect(Collectors.toMap(e -> e.getPlayer().getId(), KickerElo::getEloBeforeMatch));
@@ -306,13 +278,9 @@ public class KickerMatchServiceDefault implements KickerMatchService {
             int eloSeasonalChange = Optional.ofNullable(eloSeasonal)
                     .map(e -> Math.abs(e.getEloChange()))
                     .orElse(0);
-            Double winChanceTeamA = getWinChanceTeamA(
-                    m,
-                    rawGlobalEloBeforeMatchByPlayerId,
-                    rawSeasonalEloBeforeMatchByPlayerId,
-                    visibleGlobalEloBeforeMatch,
-                    visibleSeasonalEloBeforeMatch
-            );
+            Double winChanceTeamA = winChanceRepository.findById(m.getId())
+                    .map(KickerMatchWinChances::getWinChanceTeamA)
+                    .orElse(null);
             KickerMatchMetrics metrics = new KickerMatchMetrics(
                     eloChange,
                     eloSeasonalChange,
@@ -346,107 +314,11 @@ public class KickerMatchServiceDefault implements KickerMatchService {
         return visiblePairs.getOrDefault(matchId, Set.of()).contains(playerId);
     }
 
-    private Double getWinChanceTeamA(
-            KickerMatches match,
-            Map<UUID, Integer> globalEloBeforeMatchByPlayerId,
-            Map<UUID, Integer> seasonalEloBeforeMatchByPlayerId,
-            Map<UUID, Set<UUID>> visibleGlobalEloBeforeMatch,
-            Map<UUID, Set<UUID>> visibleSeasonalEloBeforeMatch
-    ) {
-        Double teamAElo = getTeamWeightedElo(
-                match.getId(),
-                match.getPlayer1A(),
-                match.getPlayer2A(),
-                globalEloBeforeMatchByPlayerId,
-                seasonalEloBeforeMatchByPlayerId,
-                visibleGlobalEloBeforeMatch,
-                visibleSeasonalEloBeforeMatch
-        );
-        Double teamBElo = getTeamWeightedElo(
-                match.getId(),
-                match.getPlayer1B(),
-                match.getPlayer2B(),
-                globalEloBeforeMatchByPlayerId,
-                seasonalEloBeforeMatchByPlayerId,
-                visibleGlobalEloBeforeMatch,
-                visibleSeasonalEloBeforeMatch
-        );
-
-        if (teamAElo == null || teamBElo == null) {
-            return null;
-        }
-
-        return eloCalculator.expectedResult(teamAElo, teamBElo);
-    }
-
     private Double getWinChanceTeamB(Double winChanceTeamA) {
         if (winChanceTeamA == null) {
             return null;
         }
 
         return 1.0 - winChanceTeamA;
-    }
-
-    private Double getTeamWeightedElo(
-            UUID matchId,
-            Players player1,
-            Players player2,
-            Map<UUID, Integer> globalEloBeforeMatchByPlayerId,
-            Map<UUID, Integer> seasonalEloBeforeMatchByPlayerId,
-            Map<UUID, Set<UUID>> visibleGlobalEloBeforeMatch,
-            Map<UUID, Set<UUID>> visibleSeasonalEloBeforeMatch
-    ) {
-        Double player1Elo = getPlayerWeightedElo(
-                matchId,
-                player1,
-                globalEloBeforeMatchByPlayerId,
-                seasonalEloBeforeMatchByPlayerId,
-                visibleGlobalEloBeforeMatch,
-                visibleSeasonalEloBeforeMatch
-        );
-
-        if (player1Elo == null) {
-            return null;
-        }
-
-        if (player2 == null) {
-            return player1Elo;
-        }
-
-        Double player2Elo = getPlayerWeightedElo(
-                matchId,
-                player2,
-                globalEloBeforeMatchByPlayerId,
-                seasonalEloBeforeMatchByPlayerId,
-                visibleGlobalEloBeforeMatch,
-                visibleSeasonalEloBeforeMatch
-        );
-
-        if (player2Elo == null) {
-            return null;
-        }
-
-        return (player1Elo + player2Elo) / 2.0;
-    }
-
-    private Double getPlayerWeightedElo(
-            UUID matchId,
-            Players player,
-            Map<UUID, Integer> globalEloBeforeMatchByPlayerId,
-            Map<UUID, Integer> seasonalEloBeforeMatchByPlayerId,
-            Map<UUID, Set<UUID>> visibleGlobalEloBeforeMatch,
-            Map<UUID, Set<UUID>> visibleSeasonalEloBeforeMatch
-    ) {
-        UUID playerId = player.getId();
-        Integer globalElo = isVisible(visibleGlobalEloBeforeMatch, matchId, playerId)
-                ? globalEloBeforeMatchByPlayerId.get(playerId)
-                : eloCalculator.getInitialELo();
-
-        if (!isVisible(visibleSeasonalEloBeforeMatch, matchId, playerId)) {
-            return globalElo.doubleValue();
-        }
-
-        Integer seasonalElo = seasonalEloBeforeMatchByPlayerId.get(playerId);
-        return seasonalElo * 0.7 + globalElo * 0.3;
     }
 }

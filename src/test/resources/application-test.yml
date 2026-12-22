@@ -15,7 +15,7 @@ identity:
   issuer: http://localhost:8081
   jwk-set-uri: http://localhost:8081/oauth2/jwks
   audience: test-audience
-  provisioning-secret: test-secret
+  provisioning-secret: test-provisioning-secret-32-chars
 
 hubscore:
   cors:

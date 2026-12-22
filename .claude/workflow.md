@@ -64,13 +64,15 @@ Appels HTTP sur l'API lancée en local :
    par un autre checkout, ne change pas de port, demande à l'utilisateur d'arrêter l'autre (`docker compose down`
    dans ce checkout) ; sinon note la vérification « non vérifié ». Attendre `GET /api/v1/ping` → `pong`.
 2. **Endpoints publics** : les appeler avec `curl`, vérifier statut, corps et cas d'erreur du brief.
-3. **Endpoints protégés** : sans jeton, vérifier qu'ils répondent `401`. Avec un jeton, seulement si l'utilisateur en
-   fournit un (connexion via kicker-app, copie de l'en-tête `Authorization`) : ne jamais en fabriquer ni saisir
-   d'identifiants. Sinon, ils vont dans sa checklist.
+3. **Endpoints protégés** : sans jeton, vérifier qu'ils répondent `401`. Avec un jeton : démarrer l'identity server
+   local s'il ne tourne pas, puis `scripts/dev-token.sh` avec ses **comptes de seed** uniquement
+   (`docs/getting-started.md`, section Identity server). Jamais d'autres identifiants, jamais un environnement
+   partagé ou de production. Si l'identity server local ne démarre pas, ces appels vont dans la checklist.
 4. **Base** : vérifier les migrations appliquées (`make logs`, ou `docker compose exec db psql`) et les données
    écrites par la feature.
-5. **Rôles** : la checklist de l'utilisateur liste, pour chaque rôle concerné, les appels qui doivent passer et ceux
-   qui doivent renvoyer `403`.
+5. **Rôles** : pour chaque rôle concerné, vérifier les appels qui doivent passer et ceux qui doivent renvoyer `403`
+   avec les jetons des comptes de seed (`MODERATOR` : rôle changé dans la base locale le temps du test, puis remis).
+   Ce qui ne peut pas être vérifié ainsi va dans la checklist de l'utilisateur.
 
 ## Points de revue
 

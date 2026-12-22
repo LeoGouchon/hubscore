@@ -8,6 +8,7 @@ import com.leogouchon.hubscore.kicker_match_service.repository.projection.*;
 import com.leogouchon.hubscore.kicker_match_service.service.KickerStatService;
 import com.leogouchon.hubscore.player_service.dto.PlayerResponseDTO;
 import com.leogouchon.hubscore.player_service.entity.Players;
+import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.player_service.service.PlayerService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -194,7 +195,7 @@ public class KickerStatServiceDefault implements KickerStatService {
         Optional<Players> player = playerService.getPlayer(id);
 
         if (player.isEmpty()) {
-            throw new RuntimeException("Player not found");
+            throw new PlayerNotFoundException();
         }
 
         List<PartnerStatsDTO> statsPerPartner = kickerMatchRepository.getPartnerStats(id);

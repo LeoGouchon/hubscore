@@ -14,9 +14,6 @@ Ce qui doit être testé, et comment écrire les tests. La suite tourne avec `./
 - `pom.xml` : `spring-boot-starter-test` (JUnit 5, Mockito, AssertJ, MockMvc) et `spring-security-test` (`jwt()`).
 - `.github/workflows/tests.yml` : CI sur chaque PR et push vers `dev` et `main`.
 
-**État** : ⚠️ `spring-security-test` n'est pas encore dans `pom.xml` : à ajouter (scope `test`) avec le premier test de
-droits.
-
 ## La règle
 
 Tout code nouveau ou modifié est testé dans la même tâche que lui, avant ou après le code :
@@ -86,9 +83,12 @@ class KickerMatchControllerTests {
   (`jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))`).
 - On vérifie le statut, les champs utiles du JSON (`jsonPath`) et l'appel au service avec les bons arguments.
 
-**État** : ⚠️ un seul test de controller (`KickerMatchControllerTests`), filtres désactivés ; aucun test de droit.
-Un refus de `@PreAuthorize` sort aujourd'hui en `400` ([api-design.md](api-design.md#erreurs)) : le premier test de
-droit échouera tant que `GlobalExceptionHandler` n'est pas corrigé.
+**État** : ⚠️ six tests de controller (`KickerMatchControllerTests`, `KickerAchievementControllerTests`,
+`KickerMatchAccessCodeControllerTests`, `KickerStatsControllerTests`, `PlayerControllerV1Tests`,
+`IdentityProvisioningControllerTests`), filtres de sécurité actifs, plus `SecurityConfigTests` (CORS, en-têtes). Les
+droits sont testés sur les matchs (suppression et recalcul refusés en `403` à un `USER`, `401` sans jeton), la
+création d'un code d'accès, les joueurs sans compte (`unlinked`) et le provisioning (`401` sans le bon secret) ; les
+autres controllers n'en ont pas encore.
 
 ## Tests de requêtes
 
@@ -116,8 +116,6 @@ class KickerMatchRepositoryTests {
 - Sans Docker, ces tests sont **ignorés** (`Skipped`) : lance Docker pour les voir tourner. La CI les exécute.
   `make test` les ignore aussi (le conteneur `tests` n'a pas accès à Docker) : lance `./mvnw -B test` avec Docker
   démarré.
-
-**État** : ⚠️ `KickerMatchSpecificationsTest` passe par `@TestPropertySource` au lieu du profil `test`.
 
 ## Profil de test
 

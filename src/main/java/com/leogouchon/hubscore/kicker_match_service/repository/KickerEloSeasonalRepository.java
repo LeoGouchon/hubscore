@@ -8,6 +8,7 @@ import com.leogouchon.hubscore.kicker_match_service.repository.projection.Global
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.EloVisibilityProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.LastKickerEloByDateProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.LoserScorePerDeltaEloProjection;
+import com.leogouchon.hubscore.kicker_match_service.repository.projection.SeasonPodiumProjection;
 import com.leogouchon.hubscore.kicker_match_service.repository.projection.SeasonStatsProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -15,12 +16,14 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeasonal, KickerEloId> {
+public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeasonal, KickerEloId>,
+        KickerEloSeasonalRepositoryCustom {
 
     @Query("""
                 SELECT ke.eloAfterMatch
@@ -175,6 +178,62 @@ public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeas
             @Param("minRankedMatches") int minRankedMatches
     );
 
+    /**
+     * Places 1 to 3 of every season that started before {@code currentSeasonStart}, ranked as
+     * {@link #getSeasonPlayerStats}: seasonal ELO after the player's last match of the season, at least
+     * {@code minRankedMatches} matches, ties share a place. Reads the tables, not mv_player_match_facts, which is stale
+     * during a correction.
+     */
+    @Query(value = """
+            WITH season_matches AS (
+                SELECT
+                    kes.player_id,
+                    CAST(EXTRACT(YEAR FROM km.created_at) AS INTEGER)    AS season_year,
+                    CAST(EXTRACT(QUARTER FROM km.created_at) AS INTEGER) AS season_quarter,
+                    kes.elo_after_match,
+                    km.created_at,
+                    km.id                                                AS match_id
+                FROM kicker_elo_seasonal kes
+                JOIN kicker_matches km ON km.id = kes.match_id
+                WHERE km.created_at < :currentSeasonStart
+            ),
+            season_players AS (
+                SELECT
+                    player_id,
+                    season_year,
+                    season_quarter,
+                    elo_after_match,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY player_id, season_year, season_quarter
+                        ORDER BY created_at DESC, match_id DESC
+                    ) AS rn,
+                    COUNT(*) OVER (PARTITION BY player_id, season_year, season_quarter) AS total_matches
+                FROM season_matches
+            ),
+            ranked_players AS (
+                SELECT
+                    player_id,
+                    season_year,
+                    season_quarter,
+                    RANK() OVER (PARTITION BY season_year, season_quarter ORDER BY elo_after_match DESC) AS place
+                FROM season_players
+                WHERE rn = 1
+                  AND total_matches >= :minRankedMatches
+            )
+            SELECT
+                player_id                AS playerId,
+                season_year              AS seasonYear,
+                season_quarter           AS seasonQuarter,
+                CAST(place AS INTEGER)   AS place
+            FROM ranked_players
+            WHERE place <= 3
+            ORDER BY season_year, season_quarter, place
+            """, nativeQuery = true)
+    List<SeasonPodiumProjection> findSeasonPodiums(
+            @Param("currentSeasonStart") LocalDateTime currentSeasonStart,
+            @Param("minRankedMatches") int minRankedMatches
+    );
+
 
     @Query(value = """
                     WITH avg_elo_per_match AS (SELECT avg(kes.elo_before_match) AS avg_elo, kes.match_id, kes.elo_change
@@ -224,8 +283,6 @@ public interface KickerEloSeasonalRepository extends JpaRepository<KickerEloSeas
             @Param("matchIds") List<UUID> matchIds,
             @Param("minRankedMatches") int minRankedMatches
     );
-
-    void deleteByMatchCreatedAtAfter(Timestamp date);
 
     @Query(value = """
             SELECT

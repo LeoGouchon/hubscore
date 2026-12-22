@@ -51,7 +51,7 @@ public record PlayerSummaryResponseDTO(UUID id, String firstname, String lastnam
 - Les paramètres de requête complexes ont leur classe dans `dto/controller_params/` (`PlayerFilterDTO`).
 
 **État** : ⚠️ la plupart des DTO sont des classes Lombok ; entités exposées (`PlayerControllerV1`, `MeResponseDTO`,
-`UserResponseDTO`, `UserController`) ; `@Validated` sur quatre controllers.
+`UserResponseDTO`, `UserController`).
 
 ## Dates et enums
 
@@ -110,9 +110,18 @@ controller ne construit pas de réponse d'erreur : le service lève une exceptio
   Jamais de `@ExceptionHandler(RuntimeException.class)` qui renvoie le message brut.
 - Messages en anglais, sans détail interne (nom de table, SQL, trace, nom de classe).
 
-**État** : ⚠️ toute `RuntimeException` sort en `400` avec son message : un refus de `@PreAuthorize` sort donc en `400`
-au lieu de `403`, un doublon en `400` au lieu de `409`, une erreur SQL avec son texte. Les codes d'accès invalides
-sortent en `401`. Les `401` et `403` de Spring Security n'ont pas le format commun.
+Ce que produit le handler :
+
+- erreurs de Spring MVC : le message est la `reason` d'une `ResponseStatusException`, sinon la phrase du statut
+  (`"Bad Request"`, `"Not Found"`, `"Method Not Allowed"`…) ;
+- validation (corps, paramètres) : `400` `"Validation failed"`, `errors` = champ ou paramètre → premier message ;
+  une valeur qu'on ne peut pas convertir (champ d'un `@ModelAttribute`) donne `"Invalid value"`, sans le type Java
+  ni la valeur saisie ;
+- paramètre mal typé : `400` `"Invalid value for parameter '<nom>'"`, sans la valeur saisie (`handleTypeMismatch`).
+
+**État** : handler conforme à l'ADR 0006 (filet `500`, conflits en base en `409`, plus de message brut d'une
+`RuntimeException`). Codes d'accès invalides en `401`. Reste : les `401` et `403` émis par les filtres de Spring
+Security n'ont pas le format commun.
 
 ## Pagination
 
@@ -136,8 +145,7 @@ Une liste qui peut grandir est paginée : paramètres `page` (défaut 0, `@Min(0
 - Le front masque des boutons, mais **le backend est l'unique garant** : chaque règle de droit du brief est vérifiée
   ici et testée ([testing.md](testing.md)).
 
-**État** : ⚠️ `UserController` sans rôle ; `@AuthenticationPrincipal Users` dans `KickerMatchController` et
-`KickerMatchAccessCodeController`.
+**État** : ⚠️ `UserController` sans rôle.
 
 ## Compatibilité avec le front
 

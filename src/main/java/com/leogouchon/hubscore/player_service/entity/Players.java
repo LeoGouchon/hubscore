@@ -41,4 +41,10 @@ public class Players {
         this.lastname = Objects.requireNonNull(lastname, "Lastname must not be null");
     }
 
+    // A null name keeps the current one.
+    public void rename(String firstname, String lastname) {
+        if (firstname != null) this.firstname = firstname;
+        if (lastname != null) this.lastname = lastname;
+    }
+
 }

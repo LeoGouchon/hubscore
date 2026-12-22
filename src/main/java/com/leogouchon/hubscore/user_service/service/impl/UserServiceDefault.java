@@ -1,6 +1,7 @@
 package com.leogouchon.hubscore.user_service.service.impl;
 
 import com.leogouchon.hubscore.user_service.entity.Users;
+import com.leogouchon.hubscore.user_service.exception.UserNotFoundException;
 import com.leogouchon.hubscore.user_service.repository.UserRepository;
 import com.leogouchon.hubscore.user_service.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,7 +9,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -37,6 +40,12 @@ public class UserServiceDefault implements UserService {
         return userRepository.findById(id).orElse(null);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Users> findByIdentityUserId(UUID identityUserId) {
+        return userRepository.findByIdentityUserId(identityUserId);
+    }
+
     public Users updateUser(Users user) {
         Users existingUsers = getUserById(user.getId());
         if (user.getEmail() != null) {
@@ -48,16 +57,11 @@ public class UserServiceDefault implements UserService {
         return userRepository.save(existingUsers);
     }
 
-    public void deleteUser(UUID id) throws RuntimeException {
-        try {
-            if (userRepository.existsById(id)) {
-                userRepository.deleteById(id);
-            } else {
-                throw new RuntimeException("User not found with id: " + id);
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Error occurred while deleting user with id: " + id, e);
+    public void deleteUser(UUID id) {
+        if (!userRepository.existsById(id)) {
+            throw new UserNotFoundException();
         }
+        userRepository.deleteById(id);
     }
 
     public Page<Users> getUsers(int page, int size) {
