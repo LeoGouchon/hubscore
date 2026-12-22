@@ -57,7 +57,7 @@ passe devant toute nouvelle migration : après un `git pull` qui en apporte une,
 | `IDENTITY_INTERNAL_URL`                                 | URL de l'identity server vue depuis le conteneur              | `IDENTITY_ISSUER`                        |
 | `IDENTITY_JWK_SET_URI`                                  | clés publiques de signature des jetons                        | `<issuer>/oauth2/jwks`                   |
 | `IDENTITY_AUDIENCE`                                     | audience exigée dans les jetons                               | `default-api`                            |
-| `BACKEND_PROVISIONING_SECRET`                           | secret partagé avec l'identity server (provisioning, invites) | `hubscore-secret`                        |
+| `BACKEND_PROVISIONING_SECRET`                           | secret partagé avec l'identity server (provisioning, invites) | aucun : obligatoire, ≥ 32 caractères     |
 | `IDENTITY_CLIENT_ID`                                    | client hubscore déclaré dans l'identity server                | `hubscore-client`                        |
 | `CORS_ALLOWED_ORIGINS`                                  | origines autorisées (liste)                                   | `http://localhost:4200,…:5173`           |
 
@@ -85,11 +85,26 @@ Rapport de couverture : `target/site/jacoco/index.html`. Santé de l'API : `GET 
   `users.identity_user_id`. Détail : [architecture/security.md](architecture/security.md).
 - L'identity server doit lister `default-api` dans ses backends autorisés (ou `IDENTITY_AUDIENCE` doit prendre la
   valeur qu'il utilise), et connaître le même secret de provisioning.
+- `BACKEND_PROVISIONING_SECRET` est **obligatoire** et fait au moins 32 caractères : pose-le dans `.env`, avec la
+  même valeur que dans l'identity server local (par exemple `openssl rand -hex 32`). Il n'a plus de valeur par
+  défaut : absent, trop court ou laissé à l'ancien `hubscore-secret`, l'API refuse de démarrer.
+- **Jeton de test** : `scripts/dev-token.sh <email> <mot de passe>` affiche un jeton d'accès de l'identity server
+  local (flux PKCE du client `kicker-client`, valable 10 minutes). Le script refuse tout autre serveur que
+  `http://localhost` ou `http://127.0.0.1` : il ne sert jamais en production. Comptes de seed de l'identity server :
+  `admin@gmail.com` / `admin` (`ADMIN` dans hubscore) et `user@gmail.com` / `user` (`USER`). Il n'y a pas de compte
+  `MODERATOR` : passe un utilisateur local en `MODERATOR` dans `users.role` le temps du test, puis remets-le.
+
+  ```bash
+  TOKEN=$(./scripts/dev-token.sh admin@gmail.com admin)
+  curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/me
+  ```
 
 ## Problèmes fréquents
 
 - **L'API ne démarre pas, `Schema-validation`** : une entité ne correspond pas au schéma (`ddl-auto: validate`). Il
   manque une migration.
+- **L'API ne démarre pas, `identity.provisioning-secret (BACKEND_PROVISIONING_SECRET) must be set to at least 32
+  characters`** : secret absent ou trop court dans `.env` (ou en dur dans `config/application.yml`). Voir plus haut.
 - **`401` sur tous les appels authentifiés** : émetteur ou audience différents entre le jeton et la configuration,
   ou identity server injoignable depuis le conteneur (`IDENTITY_INTERNAL_URL`, `IDENTITY_JWK_SET_URI`).
 - **Port 5432 ou 8080 déjà pris** : un autre checkout fait tourner `make dev`. L'arrêter (`docker compose down` dans

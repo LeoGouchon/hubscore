@@ -85,6 +85,29 @@ class KickerMatchAccessCodeControllerTests {
     }
 
     @Test
+    void should_return_400_when_new_code_is_shorter_than_6_characters() throws Exception {
+        mockMvc.perform(createCode("ABCDE", "ROLE_ADMIN"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.code").exists());
+
+        verifyNoInteractions(accessCodeService);
+    }
+
+    @Test
+    void should_return_400_when_generated_length_is_below_6() throws Exception {
+        mockMvc.perform(post(CODES_URL)
+                        .with(jwt().jwt(j -> j.subject(ADMIN_IDENTITY_ID.toString()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"length\":5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length").exists());
+
+        verifyNoInteractions(accessCodeService);
+    }
+
+    @Test
     void should_return_conflict_when_code_already_exists() throws Exception {
         when(userService.findByIdentityUserId(ADMIN_IDENTITY_ID)).thenReturn(Optional.of(new Users("admin@mail.com")));
         when(accessCodeService.createCode(any(), anyInt(), any(), any()))

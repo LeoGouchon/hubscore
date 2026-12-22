@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.annotation.Validated;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -30,7 +30,6 @@ import java.util.UUID;
 @RequestMapping(
         value = "/api/v1/players")
 @Tag(name = "Player")
-@Validated
 public class PlayerControllerV1 {
 
     private final PlayerService playerService;
@@ -86,16 +85,16 @@ public class PlayerControllerV1 {
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<Void> deletePlayer(@PathVariable UUID id) {
-        try {
-            playerService.deletePlayer(id);
-        } catch (RuntimeException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
-        }
+        playerService.deletePlayer(id);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/unlinked")
     @ApiResponse(responseCode = "200", description = "Players without linked user found")
+    @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
+    @ApiResponse(responseCode = "403", description = "Forbidden", content = {@Content(schema = @Schema())})
+    @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
     public ResponseEntity<List<Players>> getUnassociatedPlayers(
             @RequestParam(name = "sport", required = false) String sport,
             @RequestParam(name = "teamId", required = false) String teamId

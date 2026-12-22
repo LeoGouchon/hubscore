@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -28,7 +29,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -40,7 +40,6 @@ import java.util.UUID;
 @RequestMapping(value = "/api/v1/kicker/matches")
 @Tag(name = "Kicker")
 @Tag(name = "Match")
-@Validated
 public class KickerMatchController {
 
     private final KickerMatchService matchService;
@@ -66,11 +65,11 @@ public class KickerMatchController {
     public ResponseEntity<PaginatedResponseDTO<KickerMatchResponseDTO>> getMatches(
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size,
-            @RequestParam(name = "playerIds", required = false) List<UUID> playerIds,
+            @RequestParam(name = "playerIds", required = false) @Size(max = 20) List<UUID> playerIds,
             @Parameter(
                     description = "Advanced filter. Example: filter.operator=AND&filter.groups[0].operator=WITH&filter.groups[0].playerIds[0]={uuid}&filter.groups[0].playerIds[1]={uuid}"
             )
-            @ModelAttribute("filter") PlayerFilterDTO filter,
+            @Valid @ModelAttribute("filter") PlayerFilterDTO filter,
             @RequestParam(name = "date", required = false) Long date,
             @RequestParam(name = "dateOrder", required = false, defaultValue = "ascend") String dateOrder
     ) {

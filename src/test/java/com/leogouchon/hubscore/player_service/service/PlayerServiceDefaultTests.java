@@ -1,6 +1,8 @@
 package com.leogouchon.hubscore.player_service.service;
 
+import com.leogouchon.hubscore.player_service.dto.PlayerRequestDTO;
 import com.leogouchon.hubscore.player_service.entity.PlayerKickerInformations;
+import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.player_service.repository.PlayerKickerInformationsRepository;
 import com.leogouchon.hubscore.player_service.repository.PlayerRepository;
 import com.leogouchon.hubscore.player_service.repository.PlayerTeamRepository;
@@ -16,9 +18,13 @@ import java.util.UUID;
 
 import static com.leogouchon.hubscore.testutil.TestPlayers.player;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PlayerServiceDefaultTests {
@@ -104,6 +110,37 @@ class PlayerServiceDefaultTests {
                         PlayerKickerInformations::getPlayerCurrentSeasonalElo
                 )
                 .containsExactly(tuple(PLAYER_F, 1500, 1513));
+    }
+
+    @Test
+    void should_throw_player_not_found_when_deleting_unknown_player() {
+        when(playerRepository.existsById(PLAYER_A)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.deletePlayer(PLAYER_A))
+                .isInstanceOf(PlayerNotFoundException.class)
+                .hasMessage("Player not found");
+        verify(playerRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void should_throw_illegal_argument_when_creating_player_without_name() {
+        PlayerRequestDTO request = new PlayerRequestDTO(null, "Martin", List.of());
+
+        assertThatThrownBy(() -> service.createPlayer(request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Firstname and lastname must not be null");
+        verify(playerRepository, never()).save(any());
+    }
+
+    @Test
+    void should_throw_without_rejected_value_when_team_id_is_not_a_uuid() {
+        assertThatThrownBy(() -> service.getPlayers(0, 10, null, "abc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid value for parameter 'teamId'");
+        assertThatThrownBy(() -> service.getUnassociatedPlayers(null, "abc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid value for parameter 'teamId'");
+        verifyNoInteractions(playerRepository);
     }
 
     @SuppressWarnings("unchecked")

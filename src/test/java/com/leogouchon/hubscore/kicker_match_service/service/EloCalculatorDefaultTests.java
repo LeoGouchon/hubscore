@@ -96,7 +96,7 @@ class EloCalculatorDefaultTest {
         assertThatThrownBy(() ->
                 eloCalculator.averageElo(player1, null, elos)
         )
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(player1Id.toString());
     }
 
@@ -109,7 +109,7 @@ class EloCalculatorDefaultTest {
         assertThatThrownBy(() ->
                 eloCalculator.averageElo(player1, player2, elos)
         )
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(player2Id.toString());
     }
 

@@ -1,7 +1,6 @@
 package com.leogouchon.hubscore.kicker_match_service.dto.controller_params;
 
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,10 +12,9 @@ import java.util.UUID;
 @Setter
 public class PlayerGroupDTO {
 
-    @NotNull
     private PlayerGroupOperator operator;
 
-    @NotEmpty
+    @Size(max = 20)
     private List<UUID> playerIds;
 
     public boolean isPlayerGroupConform() {

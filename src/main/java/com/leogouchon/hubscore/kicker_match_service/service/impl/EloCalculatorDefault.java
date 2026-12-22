@@ -30,7 +30,7 @@ public class EloCalculatorDefault implements EloCalculatorService {
         Integer elo1 = currentElos.get(id1);
 
         if (elo1 == null) {
-            throw new IllegalArgumentException("Missing elo for player " + id1);
+            throw new IllegalStateException("Missing elo for player " + id1);
         }
 
         if (player2 == null) {
@@ -41,7 +41,7 @@ public class EloCalculatorDefault implements EloCalculatorService {
         Integer elo2 = currentElos.get(id2);
 
         if (elo2 == null) {
-            throw new IllegalArgumentException("Missing elo for player " + id2);
+            throw new IllegalStateException("Missing elo for player " + id2);
         }
 
         return (elo1 + elo2) / 2.0;

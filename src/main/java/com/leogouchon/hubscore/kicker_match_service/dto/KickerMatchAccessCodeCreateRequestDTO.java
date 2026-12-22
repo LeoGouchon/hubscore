@@ -14,11 +14,11 @@ import java.sql.Timestamp;
 @Getter
 @Setter
 public class KickerMatchAccessCodeCreateRequestDTO {
-    @Size(min = 4, max = 64)
+    @Size(min = 6, max = 64)
     @Pattern(regexp = "^[a-zA-Z0-9]+$", message = "must contain only alphanumeric characters")
     private String code;
 
-    @Min(4)
+    @Min(6)
     @Max(64)
     private Integer length = 8;
 

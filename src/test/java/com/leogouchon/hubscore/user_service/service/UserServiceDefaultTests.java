@@ -1,6 +1,7 @@
 package com.leogouchon.hubscore.user_service.service;
 
 import com.leogouchon.hubscore.user_service.entity.Users;
+import com.leogouchon.hubscore.user_service.exception.UserNotFoundException;
 import com.leogouchon.hubscore.user_service.repository.UserRepository;
 import com.leogouchon.hubscore.user_service.service.impl.UserServiceDefault;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,7 +11,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class UserServiceDefaultTests {
@@ -38,5 +43,16 @@ class UserServiceDefaultTests {
         when(userRepository.findByIdentityUserId(IDENTITY_USER_ID)).thenReturn(Optional.empty());
 
         assertThat(service.findByIdentityUserId(IDENTITY_USER_ID)).isEmpty();
+    }
+
+    @Test
+    void should_throw_user_not_found_when_deleting_unknown_user() {
+        UUID userId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        when(userRepository.existsById(userId)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.deleteUser(userId))
+                .isInstanceOf(UserNotFoundException.class)
+                .hasMessage("User not found");
+        verify(userRepository, never()).deleteById(any());
     }
 }
