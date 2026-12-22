@@ -1,3 +1,22 @@
+# [1.6.0](https://github.com/LeoGouchon/hubscore/compare/v1.5.0...v1.6.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **kicker:** create access codes and count their usage ([#63](https://github.com/LeoGouchon/hubscore/issues/63)) ([fe08bd8](https://github.com/LeoGouchon/hubscore/commit/fe08bd884703d14398fd6fba0086e923532c6cbe))
+
+
+### Features
+
+* **kicker:** add player achievements ([#61](https://github.com/LeoGouchon/hubscore/issues/61)) ([376d4c3](https://github.com/LeoGouchon/hubscore/commit/376d4c35db96d8474b073d8f5deefa0fbef49699))
+* **kicker:** estimate win chance from goal difference ([#62](https://github.com/LeoGouchon/hubscore/issues/62)) ([f01da17](https://github.com/LeoGouchon/hubscore/commit/f01da1750934c487ff6ef5841aa317f27db86f06))
+* **security:** protect the public api ([#64](https://github.com/LeoGouchon/hubscore/issues/64)) ([f98e2b7](https://github.com/LeoGouchon/hubscore/commit/f98e2b776290a789356f62438f5a27677b55c898))
+
+
+### Performance Improvements
+
+* **kicker:** recalculate elo in memory in a single transaction ([#60](https://github.com/LeoGouchon/hubscore/issues/60)) ([3a88194](https://github.com/LeoGouchon/hubscore/commit/3a881947bf8210fa3fb96a6c1832c2901722a333))
+
 # [1.5.0](https://github.com/LeoGouchon/hubscore/compare/v1.4.0...v1.5.0) (2026-11-29)
 
 
