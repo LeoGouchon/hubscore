@@ -1,6 +1,6 @@
 # Journal d'exécution : Match en direct
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
@@ -33,4 +33,12 @@ Aucun.
 
 ## Bilan
 
-À remplir quand toutes les tâches sont faites.
+`POST /api/v1/kicker/matches` accepte un champ facultatif `live`. `LiveMatchTimeline` vérifie les événements et déduit les
+postes, puis `createLiveMatch` enregistre dans une seule transaction le match, son déroulé (deux tables, `V24`) et l'ELO.
+La route par code refuse `live` en `400`, et aucune route ne renvoie le déroulé.
+
+À regarder en priorité pendant la vérification :
+
+- le démarrage réel de l'API avec `ddl-auto: validate` sur une base migrée en `V24` (voir la décision de la tâche 2) ;
+- les envois répétés et simultanés du même `live.id` par HTTP ;
+- la création classique et la création par code, dont les DTO sont devenus des `record`.
