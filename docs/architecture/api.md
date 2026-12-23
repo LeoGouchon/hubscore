@@ -52,8 +52,8 @@ accepté, voir `specs/public-api-protection/1-brief.md`) : la route reste ouvert
 | ---------------------------------------------------- | ------- | ----------------------------------------------------- |
 | `GET /api/v1/kicker/matches`                         | public  | liste paginée et filtrée (voir plus bas)              |
 | `GET /api/v1/kicker/matches/{id}`                    | public  | un match                                              |
-| `POST /api/v1/kicker/matches`                        | auth    | crée un match                                         |
-| `POST /api/v1/kicker/matches/public`                 | public  | crée un match avec un code d'accès (`{ code, match }`) |
+| `POST /api/v1/kicker/matches`                        | auth    | crée un match ; champ facultatif `live` pour un match en direct (`409` s'il est déjà enregistré) |
+| `POST /api/v1/kicker/matches/public`                 | public  | crée un match avec un code d'accès (`{ code, match }`) ; `match.live` refusé en `400` |
 | `DELETE /api/v1/kicker/matches/{id}`                 | `ADMIN` | supprime un match, recalcule tout l'ELO et les chances de victoire |
 | `POST /api/v1/kicker/matches/recalculate-elo`        | `ADMIN` | recalcule tout l'ELO et les chances de victoire       |
 | `GET /api/v1/kicker/stats/...`                       | public  | statistiques (voir [elo-and-stats.md](elo-and-stats.md)) |
@@ -71,6 +71,18 @@ accepté, voir `specs/public-api-protection/1-brief.md`) : la route reste ouvert
 - `date` : un jour (timestamp en millisecondes), interprété dans le fuseau `Europe/Paris` ;
 - `dateOrder` : `ascend` (défaut) ou `descend`, sur la date puis l'`id` (pages stables même pour des matchs du même
   instant).
+
+**Match en direct** (`live`, `KickerLiveMatchRequestDTO`) : `id` créé par le client au coup d'envoi, attaquants de départ
+(2 contre 2 seulement) et `events` dans l'ordre de jeu, jusqu'au dixième but d'une équipe :
+
+- `team` : l'équipe **qui gagne le but**, ou celle qui échange ses postes ;
+- `playerId` : le buteur, vide si inconnu (`GOAL`) ; le fautif, joueur de l'équipe adverse (`OWN_GOAL`) ; toujours vide
+  (`POSITION_SWAP`) ;
+- 50 événements au plus, `elapsedMs` de 0 à 7 200 000 (2 heures), jamais décroissant ;
+- une règle violée donne `400`, un `live.id` déjà enregistré `409`, quel que soit le contenu.
+
+Le serveur déduit le poste de chaque joueur (`LiveMatchTimeline`). Aucune route ne renvoie ce déroulé
+([ADR 0011](../decisions/0011-match-en-direct-journal-evenements.md)).
 
 **Match en réponse** (`KickerMatchResponseDTO`) : joueurs (avec ELO global et saisonnier avant match s'ils sont
 visibles), scores, `eloWinTeamA` / `eloWinTeamB` (variation signée de chaque équipe), `winChanceTeamA` /

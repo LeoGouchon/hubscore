@@ -4,17 +4,17 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import lombok.Getter;
-import lombok.Setter;
+import jakarta.validation.groups.ConvertGroup;
+import jakarta.validation.groups.Default;
 
-@Getter
-@Setter
-public class PublicKickerMatchRequestDTO {
-    @NotBlank
-    @Size(max = 64)
-    private String code;
+public record PublicKickerMatchRequestDTO(
+        @NotBlank
+        @Size(max = 64)
+        String code,
 
-    @Valid
-    @NotNull
-    private KickerMatchRequestDTO match;
+        @Valid
+        @NotNull
+        @ConvertGroup(from = Default.class, to = AccessCodeCreation.class)
+        KickerMatchRequestDTO match
+) {
 }

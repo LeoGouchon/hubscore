@@ -55,6 +55,23 @@ _À éviter_ : team (c'est un autre concept), côté.
 Le nombre de buts de chaque équipe. L'un des deux vaut exactement 10 ; l'autre peut être négatif, jusqu'à −10
 (règle de bar).
 
+**Match en direct** (`live`) :
+Un match dont le déroulé (buts et échanges de postes) est noté pendant la partie. C'est un match comme les autres, avec
+ce détail en plus : il compte pour l'ELO, les classements et les succès. Son score va de 0 à 10.
+_À éviter_ : live (hors du code), match en cours (hubscore ne connaît que des matchs terminés).
+
+**Buteur** :
+Le joueur qui marque un but pour son équipe. L'auteur d'un but contre son camp n'est pas un buteur.
+
+**But contre son camp** :
+Un but qu'un joueur met dans son propre but. Il compte pour l'équipe adverse et reste au nom du joueur fautif.
+
+**Poste** :
+La place d'un joueur dans une équipe de deux : **attaquant** ou **défenseur**. En 1 contre 1, il n'y a pas de poste.
+
+**Échange de postes** :
+Le moment d'un match où l'attaquant et le défenseur d'une même équipe prennent la place l'un de l'autre.
+
 **Partenaire** (`PartnerStatsDTO`) :
 Un joueur qui était dans la même équipe qu'un autre joueur pendant un match.
 _À éviter_ : coéquipier (sauf dans les noms techniques existants, comme `teammate_id`).

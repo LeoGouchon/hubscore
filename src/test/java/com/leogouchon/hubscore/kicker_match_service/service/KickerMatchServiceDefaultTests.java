@@ -5,6 +5,7 @@ import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatchWinChances
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerEloSeasonalRepository;
+import com.leogouchon.hubscore.kicker_match_service.repository.KickerLiveMatchRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchRepository;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerMatchWinChanceRepository;
 import com.leogouchon.hubscore.kicker_match_service.service.impl.KickerMatchServiceDefault;
@@ -55,7 +56,8 @@ class KickerMatchServiceDefaultTests {
                 playerService,
                 winChanceRepository,
                 mock(KickerMatchAccessCodeService.class),
-                eloRecalculationService
+                eloRecalculationService,
+                mock(KickerLiveMatchRepository.class)
         );
     }
 

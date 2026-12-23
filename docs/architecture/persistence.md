@@ -24,9 +24,14 @@ Le schéma PostgreSQL, sa gestion par Flyway, et les différentes façons dont l
 | `kicker_elo_seasonal`         | `KickerEloSeasonal`        | idem pour l'ELO de la saison (année, trimestre)                    |
 | `kicker_match_access_codes`   | `KickerMatchAccessCode`    | codes d'accès pour créer un match sans compte                      |
 | `kicker_match_win_chances`    | `KickerMatchWinChances`    | chance de victoire de l'équipe A par match (clé `match_id`, bornée entre 0,01 et 0,99), recalculée à chaque écriture de match et au démarrage |
+| `kicker_live_matches`         | `KickerLiveMatches`        | déroulé d'un match saisi en direct (0 ou 1 par match) : identifiant d'envoi unique, attaquants de départ |
+| `kicker_live_match_events`    | `KickerLiveMatchEvent` (`@ElementCollection`) | événements d'un déroulé, dans l'ordre : type, équipe, joueur, poste, temps écoulé |
 | `kicker_player_achievements`  | `KickerPlayerAchievements` | succès d'un joueur : code du succès, valeur actuelle, `@Version`   |
 | `kicker_player_achievement_levels` | (`@ElementCollection`) | niveaux obtenus d'un succès et leur date (`TIMESTAMP WITH TIME ZONE`) |
 | `mv_player_match_facts`       | (vue matérialisée)         | une ligne par joueur et par match : partenaire, adversaires, score |
+
+Le déroulé d'un match en direct est une donnée **saisie**, pas dérivée : il est supprimé avec son match (`ON DELETE
+CASCADE`) et jamais recalculé.
 
 Les identifiants sont des UUID générés par Hibernate (`@GeneratedValue`). Les dates sont des colonnes `TIMESTAMP`
 sans fuseau, lues en `java.sql.Timestamp` : elles sont écrites dans le fuseau de la JVM (UTC dans le conteneur
