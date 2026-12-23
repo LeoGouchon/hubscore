@@ -135,6 +135,20 @@ class KickerMatchServiceDefaultLiveMatchTests {
         verifyNoInteractions(matchRepository, liveMatchRepository, eloRecalculationService);
     }
 
+    @Test
+    void should_reject_duplicate_player_in_doubles_before_checking_live_id() {
+        KickerMatchRequestDTO request = liveRequest(
+                request(attackerA.getId(), attackerA.getId(), attackerB.getId(), attackerB.getId(), 10, 0),
+                LIVE_ID, attackerA.getId(), attackerB.getId(),
+                Collections.nCopies(10, goal(A, attackerA.getId(), 0)));
+
+        assertThatThrownBy(() -> service.createLiveMatch(request, author))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Players must be unique (2 or 4 distinct players)");
+
+        verifyNoInteractions(matchRepository, liveMatchRepository, eloRecalculationService);
+    }
+
     // 10 goals of the defender of team A, whatever the announced score
     private KickerMatchRequestDTO doublesRequest(int scoreA) {
         return liveRequest(

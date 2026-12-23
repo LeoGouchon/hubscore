@@ -330,7 +330,7 @@ public class KickerMatchServiceDefault implements KickerMatchService {
         playerA2.ifPresent(players::add);
         playerB2.ifPresent(players::add);
 
-        if (!(players.size() == 2 || players.size() == 4)) {
+        if (players.size() != (is1v1 ? 2 : 4)) {
             throw new IllegalArgumentException("Players must be unique (2 or 4 distinct players)");
         }
 
