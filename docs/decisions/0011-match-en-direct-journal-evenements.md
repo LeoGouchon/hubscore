@@ -1,6 +1,6 @@
 # 0011. Match en direct : journal d'événements en deux tables, envoyé en une fois
 
-- **Statut** : Proposé
+- **Statut** : Accepté
 - **Date** : 2026-12-23
 
 ## Contexte
