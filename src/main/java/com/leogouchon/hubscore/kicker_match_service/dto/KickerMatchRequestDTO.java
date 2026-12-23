@@ -1,6 +1,7 @@
 package com.leogouchon.hubscore.kicker_match_service.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
@@ -22,6 +23,9 @@ public record KickerMatchRequestDTO(
         Integer scoreA,
         @NotNull
         @Schema(description = "Final score of team B", example = "7")
-        Integer scoreB
+        Integer scoreB,
+        @Valid
+        @Schema(description = "Events of the match if it was recorded live (can be null)")
+        KickerLiveMatchRequestDTO live
 ) {
 }
