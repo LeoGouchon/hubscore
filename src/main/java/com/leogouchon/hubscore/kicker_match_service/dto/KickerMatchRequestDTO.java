@@ -3,6 +3,7 @@ package com.leogouchon.hubscore.kicker_match_service.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Null;
 
 import java.util.UUID;
 
@@ -25,6 +26,7 @@ public record KickerMatchRequestDTO(
         @Schema(description = "Final score of team B", example = "7")
         Integer scoreB,
         @Valid
+        @Null(groups = AccessCodeCreation.class, message = "A live match cannot be recorded with an access code")
         @Schema(description = "Events of the match if it was recorded live (can be null)")
         KickerLiveMatchRequestDTO live
 ) {

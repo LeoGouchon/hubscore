@@ -96,26 +96,29 @@ public class KickerMatchController {
     @SecurityRequirement(name = "bearerAuth")
     @Operation(
             summary = "Create match",
-            description = "Create a new match",
+            description = "Create a new match, with its events if it was recorded live",
             responses = {
                     @ApiResponse(responseCode = "201", description = "Match created"),
                     @ApiResponse(responseCode = "400", description = "Bad request", content = {@Content(schema = @Schema())}),
-                    @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
+                    @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())}),
+                    @ApiResponse(responseCode = "409", description = "Live match already recorded", content = {@Content(schema = @Schema())})
             }
     )
     @PostMapping
     public ResponseEntity<KickerMatchResponseDTO> createMatch(@Valid @RequestBody KickerMatchRequestDTO matchRequest, @AuthenticationPrincipal Jwt jwt) {
         // a valid token without a hubscore account still creates the match, without creator
         Users createdByUser = userService.findByIdentityUserId(UUID.fromString(jwt.getSubject())).orElse(null);
-        KickerMatches createdMatch = matchService.createMatch(
-                matchRequest.player1AId(),
-                matchRequest.player2AId(),
-                matchRequest.player1BId(),
-                matchRequest.player2BId(),
-                matchRequest.scoreA(),
-                matchRequest.scoreB(),
-                createdByUser
-        );
+        KickerMatches createdMatch = matchRequest.live() != null
+                ? matchService.createLiveMatch(matchRequest, createdByUser)
+                : matchService.createMatch(
+                        matchRequest.player1AId(),
+                        matchRequest.player2AId(),
+                        matchRequest.player1BId(),
+                        matchRequest.player2BId(),
+                        matchRequest.scoreA(),
+                        matchRequest.scoreB(),
+                        createdByUser
+                );
         URI location = URI.create("/api/v1/kicker/matches/" + createdMatch.getId());
         KickerMatchResponseDTO match = matchService.getMatchResponseDTO(createdMatch.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Failed to load created match"));
