@@ -9,13 +9,19 @@ public final class TestKickerMatchRequests {
     private TestKickerMatchRequests() {
     }
 
+    public static KickerMatchRequestDTO request(
+            UUID player1A,
+            UUID player2A,
+            UUID player1B,
+            UUID player2B,
+            Integer scoreA,
+            Integer scoreB
+    ) {
+        return new KickerMatchRequestDTO(player1A, player2A, player1B, player2B, scoreA, scoreB);
+    }
+
     public static KickerMatchRequestDTO singlesRequest(UUID playerAId, UUID playerBId, int scoreA, int scoreB) {
-        KickerMatchRequestDTO request = new KickerMatchRequestDTO();
-        request.setPlayer1AId(playerAId);
-        request.setPlayer1BId(playerBId);
-        request.setScoreA(scoreA);
-        request.setScoreB(scoreB);
-        return request;
+        return request(playerAId, null, playerBId, null, scoreA, scoreB);
     }
 
     public static PublicKickerMatchRequestDTO publicSinglesRequest(
@@ -25,9 +31,6 @@ public final class TestKickerMatchRequests {
             int scoreA,
             int scoreB
     ) {
-        PublicKickerMatchRequestDTO request = new PublicKickerMatchRequestDTO();
-        request.setCode(code);
-        request.setMatch(singlesRequest(playerAId, playerBId, scoreA, scoreB));
-        return request;
+        return new PublicKickerMatchRequestDTO(code, singlesRequest(playerAId, playerBId, scoreA, scoreB));
     }
 }

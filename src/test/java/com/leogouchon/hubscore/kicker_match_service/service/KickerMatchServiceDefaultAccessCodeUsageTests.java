@@ -4,6 +4,7 @@ import com.leogouchon.hubscore.kicker_match_service.dto.KickerMatchRequestDTO;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerMatches;
 import com.leogouchon.hubscore.kicker_match_service.entity.KickerPlayerAchievements;
 import com.leogouchon.hubscore.kicker_match_service.repository.KickerPlayerAchievementRepository;
+import com.leogouchon.hubscore.testutil.TestKickerMatchRequests;
 import com.leogouchon.hubscore.user_service.entity.Users;
 import com.leogouchon.hubscore.user_service.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -154,14 +155,7 @@ class KickerMatchServiceDefaultAccessCodeUsageTests {
     }
 
     private KickerMatchRequestDTO request(UUID player1A, UUID player2A, UUID player1B, UUID player2B) {
-        KickerMatchRequestDTO request = new KickerMatchRequestDTO();
-        request.setPlayer1AId(player1A);
-        request.setPlayer2AId(player2A);
-        request.setPlayer1BId(player1B);
-        request.setPlayer2BId(player2B);
-        request.setScoreA(10);
-        request.setScoreB(6);
-        return request;
+        return TestKickerMatchRequests.request(player1A, player2A, player1B, player2B, 10, 6);
     }
 
     private Map<String, Object> accessCode() {

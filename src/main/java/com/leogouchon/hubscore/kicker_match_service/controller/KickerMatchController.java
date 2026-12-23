@@ -108,12 +108,12 @@ public class KickerMatchController {
         // a valid token without a hubscore account still creates the match, without creator
         Users createdByUser = userService.findByIdentityUserId(UUID.fromString(jwt.getSubject())).orElse(null);
         KickerMatches createdMatch = matchService.createMatch(
-                matchRequest.getPlayer1AId(),
-                matchRequest.getPlayer2AId(),
-                matchRequest.getPlayer1BId(),
-                matchRequest.getPlayer2BId(),
-                matchRequest.getScoreA(),
-                matchRequest.getScoreB(),
+                matchRequest.player1AId(),
+                matchRequest.player2AId(),
+                matchRequest.player1BId(),
+                matchRequest.player2BId(),
+                matchRequest.scoreA(),
+                matchRequest.scoreB(),
                 createdByUser
         );
         URI location = URI.create("/api/v1/kicker/matches/" + createdMatch.getId());
@@ -133,7 +133,7 @@ public class KickerMatchController {
     )
     @PostMapping("/public")
     public ResponseEntity<KickerMatchResponseDTO> createMatchWithCode(@Valid @RequestBody PublicKickerMatchRequestDTO request) {
-        KickerMatches createdMatch = matchService.createMatchWithCode(request.getCode(), request.getMatch());
+        KickerMatches createdMatch = matchService.createMatchWithCode(request.code(), request.match());
         URI location = URI.create("/api/v1/kicker/matches/" + createdMatch.getId());
         KickerMatchResponseDTO match = matchService.getMatchResponseDTO(createdMatch.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Failed to load created match"));

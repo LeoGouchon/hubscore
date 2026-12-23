@@ -40,6 +40,7 @@ import java.util.stream.IntStream;
 
 import static com.leogouchon.hubscore.testutil.TestKickerMatches.singlesMatch;
 import static com.leogouchon.hubscore.testutil.TestKickerMatchRequests.publicSinglesRequest;
+import static com.leogouchon.hubscore.testutil.TestKickerMatchRequests.request;
 import static com.leogouchon.hubscore.testutil.TestKickerMatchRequests.singlesRequest;
 import static com.leogouchon.hubscore.testutil.TestPlayers.alice;
 import static com.leogouchon.hubscore.testutil.TestPlayers.bob;
@@ -135,8 +136,8 @@ class KickerMatchControllerTests {
 
         ArgumentCaptor<KickerMatchRequestDTO> captor = ArgumentCaptor.forClass(KickerMatchRequestDTO.class);
         verify(matchService).createMatchWithCode(eq("public-code"), captor.capture());
-        assertThat(captor.getValue().getPlayer1AId()).isEqualTo(playerAId);
-        assertThat(captor.getValue().getPlayer1BId()).isEqualTo(playerBId);
+        assertThat(captor.getValue().player1AId()).isEqualTo(playerAId);
+        assertThat(captor.getValue().player1BId()).isEqualTo(playerBId);
     }
 
     @Test
@@ -201,8 +202,8 @@ class KickerMatchControllerTests {
 
     @Test
     void should_return_400_when_public_match_score_is_missing() throws Exception {
-        PublicKickerMatchRequestDTO request = publicSinglesRequest("SECRET42", UUID.randomUUID(), UUID.randomUUID(), 10, 6);
-        request.getMatch().setScoreA(null);
+        PublicKickerMatchRequestDTO request = new PublicKickerMatchRequestDTO(
+                "SECRET42", request(UUID.randomUUID(), null, UUID.randomUUID(), null, null, 6));
 
         mockMvc.perform(post("/api/v1/kicker/matches/public")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -216,8 +217,7 @@ class KickerMatchControllerTests {
 
     @Test
     void should_return_400_when_match_score_is_missing() throws Exception {
-        KickerMatchRequestDTO request = singlesRequest(UUID.randomUUID(), UUID.randomUUID(), 10, 6);
-        request.setScoreB(null);
+        KickerMatchRequestDTO request = request(UUID.randomUUID(), null, UUID.randomUUID(), null, 10, null);
 
         mockMvc.perform(post("/api/v1/kicker/matches")
                         .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()))

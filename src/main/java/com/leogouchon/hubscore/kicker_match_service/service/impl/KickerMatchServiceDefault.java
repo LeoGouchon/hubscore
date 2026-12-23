@@ -118,12 +118,12 @@ public class KickerMatchServiceDefault implements KickerMatchService {
         KickerMatchAccessCode accessCode = accessCodeService.getActiveCodeForUse(code);
 
         KickerMatches match = createMatch(
-                matchRequest.getPlayer1AId(),
-                matchRequest.getPlayer2AId(),
-                matchRequest.getPlayer1BId(),
-                matchRequest.getPlayer2BId(),
-                matchRequest.getScoreA(),
-                matchRequest.getScoreB(),
+                matchRequest.player1AId(),
+                matchRequest.player2AId(),
+                matchRequest.player1BId(),
+                matchRequest.player2BId(),
+                matchRequest.scoreA(),
+                matchRequest.scoreB(),
                 null
         );
 
