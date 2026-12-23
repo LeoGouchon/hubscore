@@ -13,6 +13,8 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   `./mvnw -B test` ok (324 tests, 0 échec, 0 ignoré).
 - **Tâche 3** : faite. Commit `feat(kickerMatch): add live match rules`. Vérification : `./mvnw -B test` ok (349 tests,
   0 échec, 0 ignoré).
+- **Tâche 4** : faite. Commit `feat(kickerMatch): record live matches`. Vérification : `./mvnw -B test` ok (363 tests,
+  0 échec, 0 ignoré).
 
 ## Décisions
 
