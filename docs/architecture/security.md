@@ -53,9 +53,11 @@ Règles de `SecurityConfig`, dans l'ordre :
 | `GET /api/v1/kicker/**`, `GET /api/v1/players/**` | public                              |
 | tout le reste                                | authentifié                              |
 
-Les restrictions par rôle sont posées sur les méthodes avec `@PreAuthorize` (`@EnableMethodSecurity`) :
+Les restrictions par rôle sont posées sur la méthode ou la classe du controller avec `@PreAuthorize`
+(`@EnableMethodSecurity`) :
 
-- `ADMIN` : codes d'accès, suppression de match, recalcul de l'ELO, changement de rôle ;
+- `ADMIN` : gestion des comptes (`/api/v1/users`), codes d'accès, suppression de match, recalcul de l'ELO, changement
+  de rôle ;
 - `ADMIN` ou `MODERATOR` : création d'invitation, liste des joueurs sans compte (`GET /api/v1/players/unlinked`,
   seul `GET` réservé sous une route publique).
 

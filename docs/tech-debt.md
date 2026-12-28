@@ -18,7 +18,9 @@ nettoyage.
 
 | Sujet | Où | Action |
 | --- | --- | --- |
-| `/api/v1/users` (liste, détail, création, modification, suppression) ouvert à **tout utilisateur connecté** ; corps et réponses en entité `Users` | `user_service/controller/UserController.java` | Réserver à `ADMIN` (ou supprimer ce que kicker-app n'utilise pas), DTO `record` |
+| `/api/v1/users` : corps et réponses de création et de modification en entité `Users` | `user_service/controller/UserController.java` | DTO `record` |
+| `PUT /api/v1/users/{id}` sur un compte inconnu : `NullPointerException`, `500` | `UserServiceDefault.updateUser` | Lever `UserNotFoundException` |
+| `POST /api/v1/users` sans `email` : `NullPointerException`, `500` | `UserController.createUser` | DTO `record` validé |
 | `DELETE /api/v1/players/{id}` (et `POST`) ouvert à tout utilisateur connecté | `player_service/controller/PlayerControllerV1.java` | Décider du rôle requis, `@PreAuthorize` |
 | Filtre `teamId` des joueurs : `root.get("teamId")` n'existe pas sur `Players`, la requête échoue en `500` (confirmé en vérification de `public-api-protection`) | `player_service/specification/PlayerSpecifications.byTeam` | Joindre `playerTeams.team.id` ; test `@DataJpaTest` |
 | Saison d'un match calculée dans le fuseau de la JVM (UTC dans Docker) alors que les filtres de date utilisent `Europe/Paris` : un match du 1er avril à 0 h 30 compte pour le trimestre précédent. _À confirmer_. Les succès suivent la même frontière (écart accepté par le brief des succès) : fin de saison et date d'un podium (`KickerSeason.start` / `end`), passage horaire | `KickerSeason`, `KickerStatServiceDefault` (`Calendar`, `LocalDate.now()`), `KickerAchievementEvaluationServiceDefault` | Fuseau `Europe/Paris` explicite, `Clock` ; test aux frontières de trimestre ; les podiums suivront `KickerSeason` sans autre changement |
@@ -51,7 +53,7 @@ nettoyage.
 | Requêtes dans des boucles (N+1) | `KickerStatServiceDefault` (`getLastFiveResultsByPlayerId` par joueur, `getPlayer` par duo) | Une requête groupée |
 | Code dupliqué entre classement global et saisonnier, et dans le calcul de l'ELO d'un match à sa création (global et saisonnier) | `KickerStatServiceDefault`, `GlobalKickerEloService.calculateElo`, `SeasonalKickerEloService.calculateElo` | Factoriser le classement ; la création utilise `EloCalculatorService.calculateDeltas`, comme le recalcul |
 | Annotations Jackson sur des entités ; constructeurs publics sans argument | `Players`, `PlayerTeam`, `KickerMatches`, `Teams`… | À retirer une fois les entités plus exposées |
-| Tests : pas de test MockMvc pour `MeController`, `RoleController`, `UserController`, `InvitationController`, `TeamControllerV1` ; droits testés sur quatre controllers seulement | `src/test/` | Voir `conventions/testing.md` |
+| Tests : pas de test MockMvc pour `MeController`, `RoleController`, `InvitationController`, `TeamControllerV1` ; droits testés sur cinq controllers seulement | `src/test/` | Voir `conventions/testing.md` |
 | Champs dépréciés `deltaElo`, `deltaEloSeasonal` dans les matchs | `KickerMatchResponseDTO` | Retirer quand kicker-app ne les lit plus |
 
 ## P3 : nettoyage et nommage

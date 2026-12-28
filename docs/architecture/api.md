@@ -20,16 +20,14 @@ Accès : **public**, **auth** (tout utilisateur connecté), ou rôle exigé.
 | ------------------------------------- | -------------- | ---------------------------------------------------------- |
 | `GET /api/v1/ping`                    | public         | renvoie `pong`                                             |
 | `GET /api/v1/me`                      | auth           | utilisateur courant : id, e-mail, joueur lié, rôle         |
-| `GET /api/v1/users?page&size`         | auth           | liste paginée des utilisateurs                             |
-| `GET /api/v1/users/{id}`              | auth           | un utilisateur                                             |
-| `POST /api/v1/users`                  | auth           | crée un utilisateur (rôle forcé à `USER`)                  |
-| `PUT /api/v1/users/{id}`              | auth           | modifie e-mail et joueur lié                               |
-| `DELETE /api/v1/users/{id}`           | auth           | supprime un utilisateur                                    |
+| `GET /api/v1/users?page&size`         | `ADMIN`        | liste paginée des utilisateurs                             |
+| `GET /api/v1/users/{id}`              | `ADMIN`        | un utilisateur                                             |
+| `POST /api/v1/users`                  | `ADMIN`        | crée un utilisateur (rôle forcé à `USER`)                  |
+| `PUT /api/v1/users/{id}`              | `ADMIN`        | modifie e-mail et joueur lié                               |
+| `DELETE /api/v1/users/{id}`           | `ADMIN`        | supprime un utilisateur                                    |
 | `PUT /api/v1/users/{id}/role`         | `ADMIN`        | change le rôle (`{ "role": "MODERATOR" }`)                 |
 | `POST /api/v1/admin/invitation`       | `ADMIN`, `MODERATOR` | invitation pour un joueur sans compte (`{ playerId }`) |
 | `POST /api/internal/identity-users`   | secret partagé | provisioning par l'identity server                         |
-
-Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.md](../tech-debt.md)).
 
 ### Joueurs et teams (`player_service`)
 

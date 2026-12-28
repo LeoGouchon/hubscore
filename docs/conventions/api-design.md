@@ -145,7 +145,7 @@ Une liste qui peut grandir est paginée : paramètres `page` (défaut 0, `@Min(0
 - Le front masque des boutons, mais **le backend est l'unique garant** : chaque règle de droit du brief est vérifiée
   ici et testée ([testing.md](testing.md)).
 
-**État** : ⚠️ `UserController` sans rôle.
+**État** : ✅ appliqué.
 
 ## Compatibilité avec le front
 
