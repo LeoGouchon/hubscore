@@ -87,8 +87,9 @@ class KickerMatchControllerTests {
 `KickerMatchAccessCodeControllerTests`, `KickerStatsControllerTests`, `PlayerControllerV1Tests`,
 `IdentityProvisioningControllerTests`, `UserControllerTests`), filtres de sécurité actifs, plus `SecurityConfigTests`
 (CORS, en-têtes). Les droits sont testés sur les matchs (suppression et recalcul refusés en `403` à un `USER`, `401`
-sans jeton), la création d'un code d'accès, les comptes (réservés à `ADMIN`), les joueurs sans compte (`unlinked`) et
-le provisioning (`401` sans le bon secret) ; les autres controllers n'en ont pas encore.
+sans jeton), la création d'un code d'accès, les comptes (réservés à `ADMIN`), la création et la suppression
+d'un joueur, les joueurs sans compte (`unlinked`) et le provisioning (`401` sans le bon secret) ; les autres
+controllers n'en ont pas encore.
 
 ## Tests de requêtes
 

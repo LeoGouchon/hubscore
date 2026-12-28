@@ -36,8 +36,8 @@ Accès : **public**, **auth** (tout utilisateur connecté), ou rôle exigé.
 | `GET /api/v1/players?page&size&sport&teamId`       | public | liste paginée (`size` 1 à 50)                         |
 | `GET /api/v1/players/{id}`                         | public | un joueur                                             |
 | `GET /api/v1/players/unlinked?sport&teamId`        | `ADMIN`, `MODERATOR` | joueurs sans compte (pour les invitations) |
-| `POST /api/v1/players`                             | auth   | crée un joueur (`firstname`, `lastname`, `teamIds`)   |
-| `DELETE /api/v1/players/{id}`                      | auth   | supprime un joueur                                    |
+| `POST /api/v1/players`                             | `ADMIN`, `MODERATOR` | crée un joueur (`firstname`, `lastname`, `teamIds`) |
+| `DELETE /api/v1/players/{id}`                      | `ADMIN` | supprime un joueur                                    |
 | `GET /api/v1/teams?isKicker&isSquash`              | auth   | teams filtrées par flags (par défaut : kicker)        |
 
 `GET /api/v1/players/unlinked` est la seule exception à la règle des `GET` publics sous `/api/v1/players/**` (écart

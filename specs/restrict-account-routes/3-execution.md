@@ -12,6 +12,12 @@ Une ligne par tâche, ajoutée quand la tâche est faite. Une tâche absente n'e
   `should_return_403_when_role_is_not_admin` : `204`, `404` ou `500` reçus ;
   `should_return_403_when_user_sends_invalid_email` : `400` reçu). Vérification : `./mvnw -B test` → BUILD SUCCESS, 345
   tests, 0 échec, 0 erreur, 13 ignorés (`UserControllerTests` 25/25).
+- **Tâche 2** : faite. Commit `fix(player): restrict player creation and deletion by role`. Bug reproduit avant
+  correction : `./mvnw -B test -Dtest=PlayerControllerV1Tests` → 17 tests, 3 échecs, tous sur un `403` attendu
+  (création par `USER` : `500` reçu, le service simulé renvoyant `null` ; suppression par `USER` et `MODERATOR` : `204`
+  reçu). Vérification : `./mvnw -B test` → BUILD SUCCESS, 356 tests, 0 échec, 0 erreur, 13 ignorés
+  (`PlayerControllerV1Tests` 17/17) ; `git diff origin/dev --stat` ne montre ni `MeController`, ni
+  `TeamControllerV1`, ni `KickerMatchController`, ni `SecurityConfig`.
 
 ## Décisions
 
