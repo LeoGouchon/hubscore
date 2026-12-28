@@ -20,16 +20,14 @@ Accès : **public**, **auth** (tout utilisateur connecté), ou rôle exigé.
 | ------------------------------------- | -------------- | ---------------------------------------------------------- |
 | `GET /api/v1/ping`                    | public         | renvoie `pong`                                             |
 | `GET /api/v1/me`                      | auth           | utilisateur courant : id, e-mail, joueur lié, rôle         |
-| `GET /api/v1/users?page&size`         | auth           | liste paginée des utilisateurs                             |
-| `GET /api/v1/users/{id}`              | auth           | un utilisateur                                             |
-| `POST /api/v1/users`                  | auth           | crée un utilisateur (rôle forcé à `USER`)                  |
-| `PUT /api/v1/users/{id}`              | auth           | modifie e-mail et joueur lié                               |
-| `DELETE /api/v1/users/{id}`           | auth           | supprime un utilisateur                                    |
+| `GET /api/v1/users?page&size`         | `ADMIN`        | liste paginée des utilisateurs                             |
+| `GET /api/v1/users/{id}`              | `ADMIN`        | un utilisateur                                             |
+| `POST /api/v1/users`                  | `ADMIN`        | crée un utilisateur (rôle forcé à `USER`)                  |
+| `PUT /api/v1/users/{id}`              | `ADMIN`        | modifie e-mail et joueur lié                               |
+| `DELETE /api/v1/users/{id}`           | `ADMIN`        | supprime un utilisateur                                    |
 | `PUT /api/v1/users/{id}/role`         | `ADMIN`        | change le rôle (`{ "role": "MODERATOR" }`)                 |
 | `POST /api/v1/admin/invitation`       | `ADMIN`, `MODERATOR` | invitation pour un joueur sans compte (`{ playerId }`) |
 | `POST /api/internal/identity-users`   | secret partagé | provisioning par l'identity server                         |
-
-Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.md](../tech-debt.md)).
 
 ### Joueurs et teams (`player_service`)
 
@@ -38,8 +36,8 @@ Les routes `/api/v1/users` sans rôle sont un écart connu (voir [../tech-debt.m
 | `GET /api/v1/players?page&size&sport&teamId`       | public | liste paginée (`size` 1 à 50)                         |
 | `GET /api/v1/players/{id}`                         | public | un joueur                                             |
 | `GET /api/v1/players/unlinked?sport&teamId`        | `ADMIN`, `MODERATOR` | joueurs sans compte (pour les invitations) |
-| `POST /api/v1/players`                             | auth   | crée un joueur (`firstname`, `lastname`, `teamIds`)   |
-| `DELETE /api/v1/players/{id}`                      | auth   | supprime un joueur                                    |
+| `POST /api/v1/players`                             | `ADMIN`, `MODERATOR` | crée un joueur (`firstname`, `lastname`, `teamIds`) |
+| `DELETE /api/v1/players/{id}`                      | `ADMIN` | supprime un joueur et ses liens d'équipe (`409` s'il a des matchs ou un compte) |
 | `GET /api/v1/teams?isKicker&isSquash`              | auth   | teams filtrées par flags (par défaut : kicker)        |
 
 `GET /api/v1/players/unlinked` est la seule exception à la règle des `GET` publics sous `/api/v1/players/**` (écart

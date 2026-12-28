@@ -83,12 +83,13 @@ class KickerMatchControllerTests {
   (`jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))`).
 - On vérifie le statut, les champs utiles du JSON (`jsonPath`) et l'appel au service avec les bons arguments.
 
-**État** : ⚠️ six tests de controller (`KickerMatchControllerTests`, `KickerAchievementControllerTests`,
+**État** : ⚠️ sept tests de controller (`KickerMatchControllerTests`, `KickerAchievementControllerTests`,
 `KickerMatchAccessCodeControllerTests`, `KickerStatsControllerTests`, `PlayerControllerV1Tests`,
-`IdentityProvisioningControllerTests`), filtres de sécurité actifs, plus `SecurityConfigTests` (CORS, en-têtes). Les
-droits sont testés sur les matchs (suppression et recalcul refusés en `403` à un `USER`, `401` sans jeton), la
-création d'un code d'accès, les joueurs sans compte (`unlinked`) et le provisioning (`401` sans le bon secret) ; les
-autres controllers n'en ont pas encore.
+`IdentityProvisioningControllerTests`, `UserControllerTests`), filtres de sécurité actifs, plus `SecurityConfigTests`
+(CORS, en-têtes). Les droits sont testés sur les matchs (suppression et recalcul refusés en `403` à un `USER`, `401`
+sans jeton), la création d'un code d'accès, les comptes (réservés à `ADMIN`), la création et la suppression
+d'un joueur, les joueurs sans compte (`unlinked`) et le provisioning (`401` sans le bon secret) ; les autres
+controllers n'en ont pas encore.
 
 ## Tests de requêtes
 

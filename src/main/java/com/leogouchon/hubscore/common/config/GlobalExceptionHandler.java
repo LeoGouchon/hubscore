@@ -5,6 +5,7 @@ import com.leogouchon.hubscore.kicker_match_service.exception.InactiveKickerMatc
 import com.leogouchon.hubscore.kicker_match_service.exception.InvalidKickerMatchAccessCodeException;
 import com.leogouchon.hubscore.kicker_match_service.exception.KickerLiveMatchAlreadyExistsException;
 import com.leogouchon.hubscore.kicker_match_service.exception.KickerMatchAccessCodeAlreadyExistsException;
+import com.leogouchon.hubscore.player_service.exception.PlayerInUseException;
 import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.user_service.exception.InvalidProvisioningSecretException;
 import com.leogouchon.hubscore.user_service.exception.UserNotFoundException;
@@ -126,6 +127,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PlayerNotFoundException.class)
     public ResponseEntity<ApiErrorResponseDTO> handlePlayerNotFoundException(PlayerNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponseDTO(e.getMessage()));
+    }
+
+    @ExceptionHandler(PlayerInUseException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handlePlayerInUseException(PlayerInUseException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponseDTO(e.getMessage()));
     }
 
     @ExceptionHandler(UserNotFoundException.class)

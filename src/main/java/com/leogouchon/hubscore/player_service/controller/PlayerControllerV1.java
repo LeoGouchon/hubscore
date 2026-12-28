@@ -5,6 +5,7 @@ import com.leogouchon.hubscore.player_service.dto.PlayerRequestDTO;
 import com.leogouchon.hubscore.player_service.dto.PlayerResponseDTO;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import com.leogouchon.hubscore.player_service.service.PlayerService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -68,10 +69,13 @@ public class PlayerControllerV1 {
     }
 
     @PostMapping
+    @Operation(summary = "Create a player")
     @ApiResponse(responseCode = "201", description = "Player created")
     @ApiResponse(responseCode = "400", description = "Bad request", content = {@Content(schema = @Schema())})
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
+    @ApiResponse(responseCode = "403", description = "Forbidden", content = {@Content(schema = @Schema())})
     @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
     public ResponseEntity<PlayerResponseDTO> createPlayer(@Valid @RequestBody PlayerRequestDTO player) {
         Players createdPlayer = playerService.createPlayer(player);
         URI location = URI.create("/api/players/" + createdPlayer.getId());
@@ -80,10 +84,14 @@ public class PlayerControllerV1 {
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Delete a player")
     @ApiResponse(responseCode = "204", description = "Player deleted successfully")
     @ApiResponse(responseCode = "404", description = "Player to delete not found", content = {@Content(schema = @Schema())})
+    @ApiResponse(responseCode = "409", description = "Player has matches or a linked account", content = {@Content(schema = @Schema())})
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
+    @ApiResponse(responseCode = "403", description = "Forbidden", content = {@Content(schema = @Schema())})
     @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deletePlayer(@PathVariable UUID id) {
         playerService.deletePlayer(id);
         return ResponseEntity.noContent().build();

@@ -81,7 +81,7 @@ Exemple : `POST /api/v1/kicker/matches`.
 | `InvalidKickerMatchAccessCodeException`, `InactiveKickerMatchAccessCodeException` | 401, `"Invalid access code"` |
 | `InvalidProvisioningSecretException`                                          | 401                    |
 | `PlayerNotFoundException`, `UserNotFoundException`, `EntityNotFoundException` | 404                    |
-| `KickerMatchAccessCodeAlreadyExistsException`                                 | 409                    |
+| `KickerMatchAccessCodeAlreadyExistsException`, `PlayerInUseException`         | 409                    |
 | `DataIntegrityViolationException`, `ObjectOptimisticLockingFailureException`  | 409, `"Conflict"` (sans le texte SQL) |
 | `AccessDeniedException`, `AuthenticationException` (refus de `@PreAuthorize`) | relancées : Spring Security répond `403` ou `401` |
 | toute autre exception                                                         | 500, `"Unexpected error"`, trace dans le log |
