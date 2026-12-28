@@ -25,8 +25,11 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
 
 - **Tâche 1** : `security.md` dit aussi que `@PreAuthorize` se pose sur la méthode **ou la classe** ; l'ancienne phrase
   (« sur les méthodes ») ne décrivait pas `UserController` ; aucun effet sur le code.
-- **Toutes les tâches** : Docker n'est pas démarré, les tests PostgreSQL (Testcontainers) sont ignorés ; le changement ne
-  touche ni requête ni migration ; à relancer avec Docker pendant Vérifier.
+- **Après les tâches** : à la demande de l'utilisateur, tests relancés avec Docker et droits vérifiés sur l'API locale dès
+  cette phase (voir « Contrôle sur l'API locale »).
+- **Après les tâches** : deux bugs préexistants trouvés pendant ce contrôle (`409` à la suppression d'un joueur relié à
+  une team, team inconnue ignorée à la création) sont notés dans `docs/tech-debt.md`, pas corrigés ; ils sont hors du
+  brief et dans un service que la branche ne modifie pas.
 
 ## Raccourcis
 
@@ -38,10 +41,31 @@ Les 5 routes `/api/v1/users` et `DELETE /api/v1/players/{id}` exigent `ADMIN` ; 
 `MODERATOR`. Seuls des `@PreAuthorize` et des annotations OpenAPI changent dans le code. 36 cas de test ajoutés
 (`401`, `403`, succès, `400`, `404`), doc et dette à jour.
 
+### Contrôle sur l'API locale
+
+- `./mvnw -B test` avec Docker : BUILD SUCCESS, 418 tests, 0 échec, 0 erreur, 0 ignoré.
+- Vrais jetons des comptes de seed (`scripts/dev-token.sh`), `MODERATOR` posé en base sur `user@gmail.com`, puis remis à
+  `USER` :
+
+| Route                         | Anonyme | `USER` | `MODERATOR` | `ADMIN`                    |
+| ----------------------------- | ------- | ------ | ----------- | -------------------------- |
+| `GET /api/v1/users`           | `401`   | `403`  | `403`       | `200`                      |
+| `GET /api/v1/users/{id}`      | `401`   | `403`  | `403`       | `200`                      |
+| `POST /api/v1/users`          | `401`   | `403`  | `403`       | `201`                      |
+| `PUT /api/v1/users/{id}`      | `401`   | `403`  | `403`       | `201`                      |
+| `DELETE /api/v1/users/{id}`   | `401`   | `403`  | `403`       | `204`                      |
+| `POST /api/v1/players`        | `401`   | `403`  | `201`       | `201`                      |
+| `DELETE /api/v1/players/{id}` | `401`   | `403`  | `403`       | `204` sans team, sinon `409` |
+
+- Les refus n'ont rien changé en base (nombre de comptes et de joueurs, e-mail du compte visé).
+- Avec un jeton `USER` : `GET /me` `200`, `GET /teams` `200`, `POST /kicker/matches` `201` en classique et en direct.
+  Sans jeton : `GET /players` et `GET /players/{id}` `200`.
+- Données de test supprimées ensuite.
+
 À regarder en priorité pendant Vérifier :
 
-1. **Rôle réel lu en base** : `jwt()` remplace le convertisseur de `SecurityConfig` dans les tests ; les accès avec un
-   vrai jeton ne sont pas encore vérifiés. À faire sur l'API locale, pour les 7 routes et chaque rôle.
-2. **Routes laissées ouvertes à `USER`** : `GET /me`, `GET /teams` et `POST /kicker/matches` à appeler avec un jeton
-   `USER`.
-3. **Docker** à démarrer : il est nécessaire à `make dev` et aux 13 tests ignorés ici.
+1. **`409` à la suppression d'un joueur** : préexistant, mais le scénario 1 du brief (« je supprime un joueur ») ne
+   marche donc que pour un joueur sans team. À corriger à part ou non : décision de l'utilisateur.
+2. **Lancer l'API locale** : le secret de provisioning de `config/application.yml` fait moins de 32 caractères, l'API
+   refuse de démarrer. Contourné par la variable `IDENTITY_PROVISIONINGSECRET`. L'audience locale demande aussi
+   `RESOURCE=https://backend.api.default/` devant `scripts/dev-token.sh`.
