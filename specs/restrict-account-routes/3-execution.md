@@ -1,6 +1,6 @@
 # Journal d'exécution : réserver les routes de comptes et de joueurs à un rôle
 
-- **Statut** : en cours (cycle des statuts : `specs/README.md`)
+- **Statut** : à valider (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
@@ -34,4 +34,14 @@ Aucun.
 
 ## Bilan
 
-À remplir quand toutes les tâches sont faites.
+Les 5 routes `/api/v1/users` et `DELETE /api/v1/players/{id}` exigent `ADMIN` ; `POST /api/v1/players` exige `ADMIN` ou
+`MODERATOR`. Seuls des `@PreAuthorize` et des annotations OpenAPI changent dans le code. 36 cas de test ajoutés
+(`401`, `403`, succès, `400`, `404`), doc et dette à jour.
+
+À regarder en priorité pendant Vérifier :
+
+1. **Rôle réel lu en base** : `jwt()` remplace le convertisseur de `SecurityConfig` dans les tests ; les accès avec un
+   vrai jeton ne sont pas encore vérifiés. À faire sur l'API locale, pour les 7 routes et chaque rôle.
+2. **Routes laissées ouvertes à `USER`** : `GET /me`, `GET /teams` et `POST /kicker/matches` à appeler avec un jeton
+   `USER`.
+3. **Docker** à démarrer : il est nécessaire à `make dev` et aux 13 tests ignorés ici.
