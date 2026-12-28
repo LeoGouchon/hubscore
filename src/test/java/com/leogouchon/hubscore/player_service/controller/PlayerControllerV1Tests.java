@@ -3,6 +3,7 @@ package com.leogouchon.hubscore.player_service.controller;
 import com.leogouchon.hubscore.common.config.SecurityConfig;
 import com.leogouchon.hubscore.player_service.dto.PlayerRequestDTO;
 import com.leogouchon.hubscore.player_service.entity.Players;
+import com.leogouchon.hubscore.player_service.exception.PlayerInUseException;
 import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.player_service.service.PlayerService;
 import com.leogouchon.hubscore.user_service.repository.UserRepository;
@@ -209,6 +210,16 @@ class PlayerControllerV1Tests {
 
         mockMvc.perform(delete(PLAYER_PATH).with(withRole("ROLE_ADMIN")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void should_return_409_when_deleting_player_in_use() throws Exception {
+        doThrow(new PlayerInUseException(null)).when(playerService).deletePlayer(PLAYER_ID);
+
+        mockMvc.perform(delete(PLAYER_PATH).with(withRole("ROLE_ADMIN")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("Player has matches or a linked account and cannot be deleted"));
     }
 
     private static MockHttpServletRequestBuilder createPlayerRequest(String firstname) {

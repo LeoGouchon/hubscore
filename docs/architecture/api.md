@@ -37,7 +37,7 @@ Accès : **public**, **auth** (tout utilisateur connecté), ou rôle exigé.
 | `GET /api/v1/players/{id}`                         | public | un joueur                                             |
 | `GET /api/v1/players/unlinked?sport&teamId`        | `ADMIN`, `MODERATOR` | joueurs sans compte (pour les invitations) |
 | `POST /api/v1/players`                             | `ADMIN`, `MODERATOR` | crée un joueur (`firstname`, `lastname`, `teamIds`) |
-| `DELETE /api/v1/players/{id}`                      | `ADMIN` | supprime un joueur                                    |
+| `DELETE /api/v1/players/{id}`                      | `ADMIN` | supprime un joueur et ses liens d'équipe (`409` s'il a des matchs ou un compte) |
 | `GET /api/v1/teams?isKicker&isSquash`              | auth   | teams filtrées par flags (par défaut : kicker)        |
 
 `GET /api/v1/players/unlinked` est la seule exception à la règle des `GET` publics sous `/api/v1/players/**` (écart

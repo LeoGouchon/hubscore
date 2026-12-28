@@ -5,6 +5,7 @@ import com.leogouchon.hubscore.player_service.entity.PlayerKickerInformations;
 import com.leogouchon.hubscore.player_service.entity.PlayerTeam;
 import com.leogouchon.hubscore.player_service.entity.Players;
 import com.leogouchon.hubscore.player_service.entity.Teams;
+import com.leogouchon.hubscore.player_service.exception.PlayerInUseException;
 import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.player_service.repository.PlayerKickerInformationsRepository;
 import com.leogouchon.hubscore.player_service.repository.PlayerRepository;
@@ -13,6 +14,7 @@ import com.leogouchon.hubscore.player_service.repository.TeamRepository;
 import com.leogouchon.hubscore.player_service.service.PlayerService;
 import com.leogouchon.hubscore.player_service.specification.PlayerSpecifications;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -90,11 +92,21 @@ public class PlayerServiceDefault implements PlayerService {
         return savedPlayer;
     }
 
+    @Transactional
+    @Override
     public void deletePlayer(UUID id) {
         if (!playerRepository.existsById(id)) {
             throw new PlayerNotFoundException();
         }
+        playerTeamRepository.deleteByIdPlayerId(id);
+        playerKickerInformationsRepository.deleteById(id);
         playerRepository.deleteById(id);
+        try {
+            // matches and accounts keep their foreign key: the database refuses, and everything is rolled back
+            playerRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new PlayerInUseException(e);
+        }
     }
 
     public List<Players> getUnassociatedPlayers(String sport, String teamId) {

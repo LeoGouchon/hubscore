@@ -2,6 +2,7 @@ package com.leogouchon.hubscore.player_service.service;
 
 import com.leogouchon.hubscore.player_service.dto.PlayerRequestDTO;
 import com.leogouchon.hubscore.player_service.entity.PlayerKickerInformations;
+import com.leogouchon.hubscore.player_service.exception.PlayerInUseException;
 import com.leogouchon.hubscore.player_service.exception.PlayerNotFoundException;
 import com.leogouchon.hubscore.player_service.repository.PlayerKickerInformationsRepository;
 import com.leogouchon.hubscore.player_service.repository.PlayerRepository;
@@ -11,6 +12,7 @@ import com.leogouchon.hubscore.player_service.service.impl.PlayerServiceDefault;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
 import java.util.Map;
@@ -21,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -120,6 +123,16 @@ class PlayerServiceDefaultTests {
                 .isInstanceOf(PlayerNotFoundException.class)
                 .hasMessage("Player not found");
         verify(playerRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void should_throw_player_in_use_when_database_refuses_deletion() {
+        when(playerRepository.existsById(PLAYER_A)).thenReturn(true);
+        doThrow(new DataIntegrityViolationException("foreign key")).when(playerRepository).flush();
+
+        assertThatThrownBy(() -> service.deletePlayer(PLAYER_A))
+                .isInstanceOf(PlayerInUseException.class)
+                .hasMessage("Player has matches or a linked account and cannot be deleted");
     }
 
     @Test

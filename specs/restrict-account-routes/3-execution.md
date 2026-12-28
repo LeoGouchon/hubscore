@@ -27,9 +27,11 @@ Chaque écart au plan ou ambiguïté tranchée, au moment où elle est prise :
   (« sur les méthodes ») ne décrivait pas `UserController` ; aucun effet sur le code.
 - **Après les tâches** : à la demande de l'utilisateur, tests relancés avec Docker et droits vérifiés sur l'API locale dès
   cette phase (voir « Contrôle sur l'API locale »).
-- **Après les tâches** : deux bugs préexistants trouvés pendant ce contrôle (`409` à la suppression d'un joueur relié à
-  une team, team inconnue ignorée à la création) sont notés dans `docs/tech-debt.md`, pas corrigés ; ils sont hors du
-  brief et dans un service que la branche ne modifie pas.
+- **Après les tâches** : deux bugs préexistants trouvés pendant ce contrôle. Le `409` à la suppression d'un joueur relié
+  à une team est corrigé ici à la demande de l'utilisateur, bien qu'il soit hors du brief : commit
+  `fix(player): delete team links with the player`. Un joueur qui a des matchs ou un compte reste refusé (`409`,
+  `PlayerInUseException`), et rien n'est supprimé. La team inconnue ignorée à la création reste dans
+  `docs/tech-debt.md`.
 
 ## Raccourcis
 
@@ -64,8 +66,8 @@ Les 5 routes `/api/v1/users` et `DELETE /api/v1/players/{id}` exigent `ADMIN` ; 
 
 À regarder en priorité pendant Vérifier :
 
-1. **`409` à la suppression d'un joueur** : préexistant, mais le scénario 1 du brief (« je supprime un joueur ») ne
-   marche donc que pour un joueur sans team. À corriger à part ou non : décision de l'utilisateur.
+1. **Suppression d'un joueur** : corrigée après ce contrôle (le `409` du tableau date d'avant). `204` avec une team, `409`
+   avec un match ou un compte : tests sur PostgreSQL (`PlayerServiceDefaultDeletionTests`), suite à 423 tests, 0 échec.
 2. **Lancer l'API locale** : le secret de provisioning local, trop court, a été remplacé dans hubscore et l'identity
    server (fichiers ignorés par Git) ; `make dev` démarre sans contournement. L'audience locale demande
    `RESOURCE=https://backend.api.default/` devant `scripts/dev-token.sh`.

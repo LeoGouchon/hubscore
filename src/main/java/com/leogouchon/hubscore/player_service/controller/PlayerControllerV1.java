@@ -87,6 +87,7 @@ public class PlayerControllerV1 {
     @Operation(summary = "Delete a player")
     @ApiResponse(responseCode = "204", description = "Player deleted successfully")
     @ApiResponse(responseCode = "404", description = "Player to delete not found", content = {@Content(schema = @Schema())})
+    @ApiResponse(responseCode = "409", description = "Player has matches or a linked account", content = {@Content(schema = @Schema())})
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = {@Content(schema = @Schema())})
     @ApiResponse(responseCode = "403", description = "Forbidden", content = {@Content(schema = @Schema())})
     @SecurityRequirement(name = "bearerAuth")
