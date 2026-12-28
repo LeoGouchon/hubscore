@@ -40,8 +40,9 @@ Aucun.
 ## Bilan
 
 Les 5 routes `/api/v1/users` et `DELETE /api/v1/players/{id}` exigent `ADMIN` ; `POST /api/v1/players` exige `ADMIN` ou
-`MODERATOR`. Seuls des `@PreAuthorize` et des annotations OpenAPI changent dans le code. 36 cas de test ajoutés
-(`401`, `403`, succès, `400`, `404`), doc et dette à jour.
+`MODERATOR`. Pour ces droits, seuls des `@PreAuthorize` et des annotations OpenAPI changent dans le code. Hors du brief,
+supprimer un joueur supprime aussi ses liens d'équipe et ses informations kicker ; un joueur qui a des matchs ou un
+compte est refusé en `409`. Tests ajoutés pour les droits, les erreurs et la suppression ; doc et dette à jour.
 
 ### Contrôle sur l'API locale
 
