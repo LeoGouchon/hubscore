@@ -66,6 +66,6 @@ Les 5 routes `/api/v1/users` et `DELETE /api/v1/players/{id}` exigent `ADMIN` ; 
 
 1. **`409` à la suppression d'un joueur** : préexistant, mais le scénario 1 du brief (« je supprime un joueur ») ne
    marche donc que pour un joueur sans team. À corriger à part ou non : décision de l'utilisateur.
-2. **Lancer l'API locale** : le secret de provisioning de `config/application.yml` fait moins de 32 caractères, l'API
-   refuse de démarrer. Contourné par la variable `IDENTITY_PROVISIONINGSECRET`. L'audience locale demande aussi
+2. **Lancer l'API locale** : le secret de provisioning local, trop court, a été remplacé dans hubscore et l'identity
+   server (fichiers ignorés par Git) ; `make dev` démarre sans contournement. L'audience locale demande
    `RESOURCE=https://backend.api.default/` devant `scripts/dev-token.sh`.
