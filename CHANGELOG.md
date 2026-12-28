@@ -1,3 +1,10 @@
+# [1.7.0](https://github.com/LeoGouchon/hubscore/compare/v1.6.0...v1.7.0) (2026-12-28)
+
+
+### Features
+
+* **kickerMatch:** record live matches ([#69](https://github.com/LeoGouchon/hubscore/issues/69)) ([ed6d950](https://github.com/LeoGouchon/hubscore/commit/ed6d950043ed1138444de3798b34682f3f41e535))
+
 # [1.6.0](https://github.com/LeoGouchon/hubscore/compare/v1.5.0...v1.6.0) (2026-12-22)
 
 
