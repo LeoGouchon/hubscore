@@ -1,6 +1,6 @@
 # Journal d'exécution : réserver les routes de comptes et de joueurs à un rôle
 
-- **Statut** : à valider (cycle des statuts : `specs/README.md`)
+- **Statut** : terminé (cycle des statuts : `specs/README.md`)
 - **Plan** : [2-plan.md](2-plan.md)
 
 ## Tâches
